@@ -1,0 +1,22 @@
+digraph V14 {
+  rankdir=TB; graph [bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.46", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.19,0.12"];
+  edge [color="#6F8298", penwidth=1.45, arrowsize=0.72, fontname="Noto Sans CJK SC", fontsize=10];
+  entry [label="交互与触发\nWeb · CLI/SDK · IDE · Git · Schedule · Event", fillcolor="#17324D", fontcolor="white", color="#17324D", width=7.6];
+  kernel [label="Trusted Kernel（不可被插件绕过）\nIdentity/Tenant · PDP/PEP · Audit/Journal Contract · Approval · Secret · Workflow SoT", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B", width=7.6];
+  durable [label="Durable Workflow & Run Plane\nTemporal · Idempotency · Retry · Pause/Resume · Schedule · Recovery", fillcolor="#DCEFF3", color="#0E7490", width=7.6];
+  journal [label="Execution Journal & Model Surface\nAppend-only Events · Projection · Replay/Fork · Compaction Replace · Artifact Refs", fillcolor="#E6EEF7", color="#4978A8", width=7.6];
+  adaptive [label="Adaptive Intelligence Plane\nTaskState · Readiness · Gap · Context/Memory Utility · Budget · Confidence · Stop", fillcolor="#0F766E", fontcolor="white", color="#0F766E", width=7.6];
+  runtime [label="Composable Capability Runtime\nDefinition/Provider/Consumer · RuntimeProfile · Scope · Provider Episode · Invariants", fillcolor="#E8F6F7", color="#0E7490", width=7.6];
+  execute [label="Capability & Agent Execution\n5 Core + 4 Specialist · Tool/API/Model/SOP · OpenHands · Subagent Providers", width=7.6];
+  guard [label="Guarded Effect & Verification Plane\nTool Pipeline · Sandbox · Tests/SAST/Policy · Effect/Compensation Journal · Reviewer", fillcolor="#FFF2D8", color="#B68420", width=7.6];
+  memory [label="Memory & Knowledge Plane\nArtifact · Evidence · Memory Fabric · SOP Registry · Capability Registry", fillcolor="#DFF3EC", color="#0F766E", width=7.6];
+  delivery [label="Grounded Delivery\nResponsePlan · Locked Blocks · Serious Mode · Persona · Publish", fillcolor="#FFF9EC", color="#B68420", width=7.6];
+  governance [label="Cross-cutting Governance\nExtension Supply Chain · Replay/Evals · Flight Recorder · Cost/Quota · Retention · Red Team", fillcolor="#F2F5F8", width=7.6];
+  entry -> kernel -> durable -> journal -> adaptive -> runtime -> execute -> guard -> memory -> delivery;
+  journal -> runtime [style=dashed, constraint=false, label="reconstruct state"];
+  guard -> journal [style=dashed, constraint=false, label="immutable outcomes"];
+  memory -> adaptive [style=dashed, constraint=false, label="evidence / memory / SOP"];
+  kernel -> runtime [style=dashed, constraint=false, label="policy envelope"];
+  delivery -> governance [style=dashed];
+}

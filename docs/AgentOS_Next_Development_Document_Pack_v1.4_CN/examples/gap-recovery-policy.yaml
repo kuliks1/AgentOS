@@ -1,0 +1,23 @@
+version: "1.0"
+order:
+  - reuse
+  - substitute
+  - acquire
+  - build
+  - narrow_scope
+  - ask_user
+  - partial_deliver
+  - stop
+rules:
+  permission:
+    allowed: [approval, partial_deliver, stop]
+    forbidden: [build, bypass_permission]
+  policy_conflict:
+    allowed: [narrow_scope, ask_user, stop]
+    forbidden: [substitute_unapproved_provider, build]
+  tool:
+    allowed: [substitute, acquire, build, partial_deliver]
+  provider:
+    allowed: [substitute, retry_later, partial_deliver]
+  information:
+    allowed: [reuse, acquire, ask_user, partial_deliver]

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EffectJournalEntry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "effect_id",
+    "run_id",
+    "effect_class",
+    "resource",
+    "state",
+    "forward"
+  ],
+  "properties": {
+    "effect_id": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "step_id": {
+      "type": "string"
+    },
+    "provider_instance_id": {
+      "type": "string"
+    },
+    "effect_class": {
+      "enum": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ]
+    },
+    "resource": {
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "PREPARED",
+        "EXECUTING",
+        "APPLIED",
+        "REVERSING",
+        "COMPENSATING",
+        "VERIFIED",
+        "FAILED"
+      ]
+    },
+    "forward": {
+      "type": "object"
+    },
+    "inverse": {
+      "type": "object"
+    },
+    "compensation": {
+      "type": "object"
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "approval_ref": {
+      "type": "string"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

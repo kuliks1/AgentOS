@@ -1,0 +1,46 @@
+version: 2
+task_id: task_demo
+state_revision: 12
+agent_instance: coder_01
+agent_profile_version: coding-worker/v3
+policy_refs:
+  - policy://org/security/v3
+  - policy://routing/v1.3.0
+skill_refs:
+  - skill://coding/implement-and-test/v2
+model_policy_version: model/v5
+context_policy_version: context/v1.3
+state_snapshot_ref: state://task_demo/12
+decision_ledger_ref: artifact://ledger/abc123
+items:
+  - ref: repo://src/service.py#L20-L130
+    content_type: code
+    reason_codes: [target_symbol, blocks_acceptance]
+    utility:
+      relevance: 0.94
+      information_gain: 0.72
+      dependency_coverage: 0.95
+      source_reliability: 1.0
+      temporal_relevance: 0.98
+      redundancy: 0.04
+      cost_tokens: 820
+      total: 0.89
+  - ref: repo://tests/test_service.py#L1-L180
+    content_type: code
+    reason_codes: [related_tests, deterministic_verification]
+    utility:
+      total: 0.86
+excluded:
+  - ref: artifact://logs/old-test
+    reason: superseded_version
+artifact_refs:
+  - artifact://logs/baseline-test
+budget:
+  input_tokens: 16000
+  actual_input_tokens: 11820
+  output_tokens: 4000
+  reserve_tool_tokens: 4000
+progressive_disclosure:
+  current_depth: symbol_and_related_tests
+  allowed_next_depths: [module, full_log]
+snapshot_hash: sha256:replace_me

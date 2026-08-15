@@ -1,0 +1,21 @@
+digraph SpecialistVerification {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.48", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.18,0.12"];
+  edge [color="#6F8298", penwidth=1.4, arrowsize=0.72];
+
+  router [label="Risk / Fit / Verification Router", fillcolor="#128276", fontcolor="white", color="#128276", width=6.2];
+  core [label="5 Core Agents\nSupervisor · Coder · Researcher · Analyst · Reviewer", fillcolor="#E6EEF7", color="#4978A8", width=6.2];
+  specialists [label="4 Conditional Specialists\nQA/Test Architect · Security · IAM Advisor · Privacy/Compliance", fillcolor="#FFF2D8", color="#B68420", width=6.2];
+  deterministic [label="Deterministic Verification Plane\nBuild · Test · Lint · Type · SAST/SCA · Policy · Tenant Boundary", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B", width=6.2];
+  evaluator [label="Evaluator / Confidence Controller\nPASS · FAIL · BLOCKED · REVISE · APPROVAL · STOP", width=6.2];
+  state [label="TaskState + Evidence + Findings + Gate Results", fillcolor="#E8F6F7", color="#07809B", width=6.2];
+
+  router -> core;
+  router -> specialists [label=" risk/coverage trigger "];
+  core -> deterministic;
+  specialists -> deterministic [label=" propose checks / interpret "];
+  deterministic -> evaluator;
+  specialists -> evaluator [label=" structured findings "];
+  evaluator -> state;
+  state -> router [style=dashed, constraint=false];
+}

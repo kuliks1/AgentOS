@@ -1,0 +1,24 @@
+digraph OpenWorld {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.34", ranksep="0.45", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.18,0.12"];
+  edge [color="#6F8298", penwidth=1.4, arrowsize=0.72];
+
+  task [label="New / Unknown User Task", fillcolor="#17324D", fontcolor="white", color="#17324D", width=6.4];
+  compile [label="Open-world Task Compiler\nGoal · Acceptance · Capabilities · Resources · Risk", fillcolor="#128276", fontcolor="white", color="#128276", width=6.4];
+  readiness [label="Task Readiness\nREADY · WITH_GAPS · WAITING · BLOCKED · UNSUPPORTED", width=6.4];
+  sop [label="Known SOP / Workflow?", shape=diamond, fillcolor="#FFF2D8", color="#B68420"];
+  cap [label="Capability Graph\nTool · Agent · Model · API · Workflow · SOP · Human", fillcolor="#E8F6F7", color="#07809B", width=6.4];
+  gap [label="Gap Classifier\nInformation · Data · Tool · Capability · Permission · Provider · Environment · Verification", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B", width=6.4];
+  recover [label="Recovery\nReuse → Substitute → Acquire → Build → Narrow → Ask → Partial → Stop", width=6.4];
+  execute [label="Bounded Execute + Verification", width=6.4];
+  deliver [label="Success / Partial / Approval / Honest Stop", fillcolor="#E6EEF7", color="#4978A8", width=6.4];
+  learn [label="Run Memory / Capability or SOP Candidate", fillcolor="#F2F5F8", width=6.4];
+
+  task -> compile -> readiness -> sop;
+  sop -> execute [label=" yes "];
+  sop -> cap [label=" no / partial "];
+  cap -> gap;
+  gap -> recover;
+  recover -> execute;
+  execute -> deliver -> learn;
+}

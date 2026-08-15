@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentos.local/schemas/task-readiness.schema.json",
+  "title": "TaskReadiness",
+  "type": "object",
+  "required": ["status", "dimensions", "blocking_gap_ids", "degradation_gap_ids", "recommendation"],
+  "properties": {
+    "status": {"enum": ["READY", "READY_WITH_GAPS", "WAITING_INPUT", "WAITING_APPROVAL", "BLOCKED_POLICY", "UNSUPPORTED", "TEMPORARILY_UNAVAILABLE"]},
+    "dimensions": {
+      "type": "object",
+      "required": ["information", "capabilities", "tools", "permissions", "environment", "verification"],
+      "properties": {
+        "information": {"type": "number", "minimum": 0, "maximum": 1},
+        "capabilities": {"type": "number", "minimum": 0, "maximum": 1},
+        "tools": {"type": "number", "minimum": 0, "maximum": 1},
+        "permissions": {"type": "number", "minimum": 0, "maximum": 1},
+        "environment": {"type": "number", "minimum": 0, "maximum": 1},
+        "verification": {"type": "number", "minimum": 0, "maximum": 1}
+      },
+      "additionalProperties": false
+    },
+    "blocking_gap_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "degradation_gap_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "recommendation": {"enum": ["proceed", "proceed_with_degraded_mode", "ask_user", "request_approval", "retry_later", "stop"]}
+  },
+  "additionalProperties": false
+}

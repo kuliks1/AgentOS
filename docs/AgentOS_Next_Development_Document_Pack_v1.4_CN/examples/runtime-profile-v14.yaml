@@ -1,0 +1,14 @@
+profile_id: coding-production
+version: 1.4.0
+layers:
+  - kind: platform
+    ref: bundle://agentos/trusted-kernel@1.4.0
+  - kind: product
+    ref: bundle://agentos/coding@1.4.0
+  - kind: org
+    ref: policy://miaomiao/agent-runtime@17
+  - kind: tenant
+    ref: tenant://ten_001/runtime@4
+  - kind: project
+    ref: project://payment/runtime@9
+security_policy_ref: policy://miaomiao/security@17

@@ -1,0 +1,20 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad=0.2, nodesep=0.35, ranksep=0.4, fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#52606D", fontname="Noto Sans CJK SC", fontsize=10];
+  edge [color="#7B8794", arrowsize=0.7];
+  run [label="Run Events + Artifacts + Verification", fillcolor="#E8F1FF"];
+  summary [label="Run Summary / Memory Candidate"];
+  classify [label="Classify\nWorking / Episodic / Semantic / Preference / Procedural"];
+  pattern [label="Pattern Miner\nRepeated Successful Runs"];
+  sopc [label="SOP Candidate\nParameterize + Permissions + Rollback", fillcolor="#FFF3D6"];
+  replay [label="Replay + Edge Cases + Security/IAM/Privacy Review"];
+  approve [label="Owner / Policy Approval"];
+  registry [label="Versioned SOP Registry", fillcolor="#E8F8F0"];
+  execute [label="Readiness + Policy -> SOP Execute"];
+  monitor [label="Deviation / Failure / Policy Change"];
+  run -> summary -> classify;
+  classify -> pattern [label=" procedural candidates", fontsize=9];
+  pattern -> sopc -> replay -> approve -> registry -> execute -> monitor;
+  monitor -> sopc [label=" revise", fontsize=9];
+  monitor -> registry [label=" rollback", fontsize=9];
+}

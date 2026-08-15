@@ -1,0 +1,24 @@
+digraph TenantIsolation {
+  graph [rankdir=LR, bgcolor="white", pad="0.25", nodesep="0.30", ranksep="0.42", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=11, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.2, margin="0.16,0.10"];
+  edge [color="#6F8298", penwidth=1.3, arrowsize=0.68];
+
+  tsc [label="TenantSecurityContext", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B"];
+  service [label="Resource Service / PEP"];
+  db [label="PostgreSQL\nRLS / tenant indexes"];
+  obj [label="Object Store\nIAM + prefix + signed URL"];
+  vec [label="Vector/Search\npre-retrieval tenant filter"];
+  cache [label="Cache\ntenant+project+policy+sensitivity key"];
+  mem [label="Memory/SOP\nscope + provenance + revocation"];
+  trace [label="Trace/Audit\nresource AuthZ + redaction"];
+  wf [label="Workflow/Schedule\nresource AuthZ"];
+
+  tsc -> service;
+  service -> db;
+  service -> obj;
+  service -> vec;
+  service -> cache;
+  service -> mem;
+  service -> trace;
+  service -> wf;
+}

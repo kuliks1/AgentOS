@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SubagentCapabilityDescriptor",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider",
+    "features"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string"
+    },
+    "features": {
+      "type": "object",
+      "required": [
+        "output_schema",
+        "depth_limit",
+        "tool_filter",
+        "persona"
+      ],
+      "properties": {
+        "output_schema": {
+          "type": "boolean"
+        },
+        "depth_limit": {
+          "type": "boolean"
+        },
+        "tool_filter": {
+          "type": "boolean"
+        },
+        "persona": {
+          "type": "boolean"
+        },
+        "continuable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "max_depth": {
+      "type": "integer"
+    },
+    "transport": {
+      "enum": [
+        "in_process",
+        "worker",
+        "acp",
+        "external",
+        "human"
+      ]
+    },
+    "policy_ref": {
+      "type": "string"
+    }
+  }
+}

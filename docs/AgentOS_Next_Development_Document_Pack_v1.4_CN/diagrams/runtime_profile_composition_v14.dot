@@ -1,0 +1,16 @@
+digraph R {
+  rankdir=TB; graph [bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.46", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.19,0.12"];
+  edge [color="#6F8298", penwidth=1.45, arrowsize=0.72, fontname="Noto Sans CJK SC", fontsize=10];
+  base [label="Platform Baseline\ntrusted mandatory rows", fillcolor="#17324D", fontcolor="white", color="#17324D", width=6.2];
+  product [label="Product Bundle", width=6.2];
+  org [label="Organization Policy Bundle", fillcolor="#F8E7EA", color="#8B2E3B", width=6.2];
+  tenant [label="Tenant Overlay", width=6.2];
+  project [label="Project Overlay", width=6.2];
+  task [label="Task / Run Typed Patch", width=6.2];
+  eff [label="Effective Runtime Snapshot\nprovenance · diff · hash · policy intersection", fillcolor="#DFF3EC", color="#0F766E", width=6.2];
+  base -> product -> org -> tenant -> project -> task -> eff;
+  note [label="Security is monotonic:
+lower layers may restrict, never weaken upper policy", shape=note, fillcolor="#FFF2D8", color="#B68420"];
+  note -> eff [style=dashed];
+}

@@ -1,0 +1,19 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="transparent", pad=0.20, nodesep=0.35, ranksep=0.40, splines=ortho, fontname="Noto Sans CJK SC"];
+ node [fontname="Noto Sans CJK SC", fontsize=9.5, shape=box, style="rounded,filled", color="#AAB7C2", margin="0.14,0.09"];
+ edge [fontname="Noto Sans CJK SC", fontsize=8.5, color="#6B7C8A", arrowsize=0.65];
+ content [label="Grounded Content Composer\n结论、事实、代码、风险、引用", fillcolor="#E8F3F6"];
+ lock [label="Block Locker\nlocked: 事实/数字/代码/审批\nrenderable: 标题/解释/过渡", fillcolor="#E9EEF7"];
+ situ [label="Situation Classifier\n严重度、情绪、受众、渠道、阶段", fillcolor="#DFF3ED", color="#70AFA3"];
+ persona [label="Persona Resolver\n用户 + 项目 + 渠道配置", fillcolor="#EFE6F7", color="#AA86C5"];
+ budget [label="Humor Budget 0-3\n确定性 Serious Mode 可强制为 0", fillcolor="#EFE6F7", color="#AA86C5"];
+ render [label="Style Renderer\n仅改写 renderable blocks", fillcolor="#EFE6F7", color="#AA86C5"];
+ critic [label="Humor Critic\n相关、简短、不冒犯、不重复、不改事实", fillcolor="#FDECEC", color="#C88181"];
+ validate [label="Locked-block Validator\n哈希/结构一致性", fillcolor="#FDECEC", color="#C88181"];
+ final [label="Final Response\n可信 + 清晰 + 适度有趣", fillcolor="#E8F3F6"];
+ tools [label="工具参数 / 代码 / 审批\n直接旁路人格层", fillcolor="#F0F3F7"];
+ content -> lock -> situ -> persona -> budget -> render -> critic -> validate -> final;
+ lock -> tools [style=dashed, label="locked"];
+ tools -> final [style=dashed];
+ critic -> render [label="只重写幽默块", color="#B42318", fontcolor="#B42318"];
+}

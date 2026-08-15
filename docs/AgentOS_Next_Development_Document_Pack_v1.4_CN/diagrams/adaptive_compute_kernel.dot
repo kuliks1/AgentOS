@@ -1,0 +1,19 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="transparent", pad=0.20, nodesep=0.28, ranksep=0.42, splines=ortho, fontname="Noto Sans CJK SC", fontsize=11];
+ node [fontname="Noto Sans CJK SC", fontsize=9.2, shape=box, style="rounded,filled", color="#AAB7C2", margin="0.13,0.08"];
+ edge [fontname="Noto Sans CJK SC", fontsize=8.2, color="#64748B", arrowsize=0.62];
+ goal [label="User Goal / Event", fillcolor="#E8F3F6"];
+ state [label="Task State\n目标 · 证据 · 缺口 · 失败 · 风险 · 预算", fillcolor="#E9EEF7", color="#7086A6"];
+ need [label="Information Need\n下一步到底缺什么？", fillcolor="#FFF0D7", color="#D8A451"];
+ cand [label="Candidate Actions\nAnswer · Context · Tool · Model · Agent · Verify · Human · Stop", fillcolor="#DFF3ED", color="#70AFA3"];
+ score [label="Utility Scorer\nExpected Gain - Cost - Latency - Risk", fillcolor="#DFF3ED", color="#70AFA3"];
+ gate [label="Policy / Risk Gate\n权限 · 驻留 · 预算 · 幂等 · 审批", fillcolor="#FDECEC", color="#C88181"];
+ exec [label="Workflow / Agent Runtime\n执行被选动作", fillcolor="#E8F3F6"];
+ eval [label="Evaluator\n验收 · Tests · Evidence · Reviewer", fillcolor="#EFE6F7", color="#AA86C5"];
+ stop [shape=diamond, label="Enough / Worth more?", fillcolor="#FFF0D7", color="#D8A451"];
+ out [label="Deliver / Partial / Approval / Stop", fillcolor="#E8F3F6"];
+ goal -> state -> need -> cand -> score -> gate -> exec -> eval -> state [label="update", color="#0F766E"];
+ eval -> stop;
+ stop -> out [label="yes / no value"];
+ stop -> need [label="no / re-route", color="#B45309"];
+}

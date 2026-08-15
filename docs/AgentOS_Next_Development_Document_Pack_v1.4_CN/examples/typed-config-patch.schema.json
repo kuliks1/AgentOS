@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TypedConfigPatch",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "patch_id",
+    "target_id",
+    "operation",
+    "precondition_hash",
+    "changes"
+  ],
+  "properties": {
+    "patch_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "operation": {
+      "enum": [
+        "insert",
+        "replace_field",
+        "remove",
+        "restrict",
+        "enable_if_allowed"
+      ]
+    },
+    "precondition_hash": {
+      "type": "string"
+    },
+    "changes": {
+      "type": "object"
+    },
+    "policy_impact": {
+      "type": "string"
+    },
+    "owner": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "string"
+    }
+  }
+}

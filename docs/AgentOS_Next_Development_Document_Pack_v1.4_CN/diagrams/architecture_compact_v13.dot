@@ -1,0 +1,35 @@
+digraph AgentOSCompact {
+  graph [rankdir=TB, bgcolor="white", pad="0.10", nodesep="0.22", ranksep="0.26", splines=ortho, fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=15, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.4, margin="0.16,0.09"];
+  edge [color="#6F8298", penwidth=1.35, arrowsize=0.65];
+
+  entry [label="用户 / IDE / API / Schedule", fillcolor="#17324D", fontcolor="white", color="#17324D", width=6.0];
+  identity [label="可信身份 + TenantSecurityContext", fillcolor="#FFF2D8", color="#B68420", width=6.0];
+  security [label="Security Plane\nPolicy · Secret · Approval · DLP", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B", width=6.0];
+  state [label="TaskContract · Readiness · TaskState · Gap", fillcolor="#E6EEF7", color="#4978A8", width=6.0];
+  router [label="Adaptive Intelligence Router\nContext · SOP · Tool · Model · Agent · Verify · Human · Stop", fillcolor="#128276", fontcolor="white", color="#128276", width=6.0];
+
+  cap [label="Capability + SOP Registry\nProvider · Preconditions · Health", fillcolor="#EEE8FF", width=2.9];
+  memory [label="Memory Fabric\nFacts · Episodes · Preferences · Procedures", fillcolor="#E8F6F7", color="#07809B", width=2.9];
+  orch [label="Temporal + Agent Graph", width=6.0];
+  execute [label="Execution\n5 Core · 4 Specialists · Tool Workers", fillcolor="#F7FAFC", width=2.9];
+  verify [label="Verification\nTests · SAST · Policy · Reviewer", fillcolor="#FFF2D8", color="#B68420", width=2.9];
+  gateway [label="Model / Tool Gateway", width=2.9];
+  data [label="Tenant-aware Data Plane", fillcolor="#E6EEF7", width=2.9];
+  deliver [label="Artifact + Evidence → Grounded Delivery", fillcolor="#E8F6F7", color="#07809B", width=6.0];
+  gov [label="Flight Recorder · Evals · Red Team · Compute Ledger", fillcolor="#F2F5F8", width=6.0];
+
+  entry -> identity -> security -> state -> router;
+  router -> cap; router -> memory;
+  cap -> orch; memory -> orch; router -> orch;
+  orch -> execute; orch -> verify;
+  execute -> gateway; execute -> data;
+  verify -> deliver; gateway -> deliver; data -> deliver;
+  deliver -> router [style=dashed, constraint=false];
+  gov -> security [style=dashed, constraint=false];
+  gov -> router [style=dashed, constraint=false];
+
+  {rank=same; cap; memory}
+  {rank=same; execute; verify}
+  {rank=same; gateway; data}
+}

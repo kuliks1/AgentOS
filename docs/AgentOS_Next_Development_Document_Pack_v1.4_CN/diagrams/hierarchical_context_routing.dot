@@ -1,0 +1,14 @@
+digraph G {
+ graph [rankdir=LR, bgcolor="transparent", pad=0.20, nodesep=0.30, ranksep=0.36, splines=ortho, fontname="Noto Sans CJK SC"];
+ node [fontname="Noto Sans CJK SC", fontsize=9.0, shape=box, style="rounded,filled", color="#AAB7C2", margin="0.13,0.08"];
+ edge [fontname="Noto Sans CJK SC", fontsize=8.0, color="#64748B", arrowsize=0.62];
+ q [label="Task + State\n+ Information Need", fillcolor="#E9EEF7", color="#7086A6"];
+ d [label="Document Attention\n标题 / 元数据 / 权限", fillcolor="#E8F3F6"];
+ s [label="Section Attention\n目录 / 摘要 / 主题", fillcolor="#E8F3F6"];
+ c [label="Chunk Attention\n段落 / 符号 / 表格", fillcolor="#DFF3ED", color="#70AFA3"];
+ e [label="Evidence Attention\n可引用事实 / 反例", fillcolor="#DFF3ED", color="#70AFA3"];
+ p [label="Context Pack\n最小充分集合", fillcolor="#FFF0D7", color="#D8A451"];
+ f [label="Utility Features\n相关 · 增益 · 依赖 · 可信 · 时间\n- 冗余 - Token/时延", fillcolor="#EFE6F7", color="#AA86C5"];
+ q -> d -> s -> c -> e -> p;
+ f -> d [style=dashed]; f -> s [style=dashed]; f -> c [style=dashed]; f -> e [style=dashed];
+}

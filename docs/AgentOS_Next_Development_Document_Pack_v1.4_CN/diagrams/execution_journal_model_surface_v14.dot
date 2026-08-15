@@ -1,0 +1,15 @@
+digraph J {
+  rankdir=TB; graph [bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.46", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.19,0.12"];
+  edge [color="#6F8298", penwidth=1.45, arrowsize=0.72, fontname="Noto Sans CJK SC", fontsize=10];
+  input [label="Input / Prompt Section / Tool Schema / Context Injection", fillcolor="#E6EEF7", color="#4978A8", width=6.8];
+  event [label="Append-only Execution Journal\nseq · tenant · run · actor · type · payload/artifact ref · policy/version", fillcolor="#17324D", fontcolor="white", color="#17324D", width=6.8];
+  proj [label="Model Surface Projector\nappend / replace / hide(log-only) · sourceEventSeqs", fillcolor="#E8F6F7", color="#0E7490", width=6.8];
+  model [label="Model Request\nEvery visible item reconstructable", width=6.8];
+  comp [label="Compaction / Pruning\nnon-destructive replace events; preserve call/result pairing", fillcolor="#FFF2D8", color="#B68420", width=6.8];
+  ui [label="UI / Transcript / Replay / Fork / Evals / Telemetry", fillcolor="#F2F5F8", width=6.8];
+  input -> event -> proj -> model;
+  event -> ui;
+  comp -> event;
+  proj -> comp [style=dashed, label="pressure"];
+}

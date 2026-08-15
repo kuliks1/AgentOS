@@ -1,0 +1,15 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad=0.2, nodesep=0.3, ranksep=0.4, fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#52606D", fontname="Noto Sans CJK SC", fontsize=10];
+  edge [color="#7B8794", arrowsize=0.7];
+  state [label="TaskState + Risk + Verification Gap", fillcolor="#E8F1FF"];
+  team [label="Minimum Team Composer"];
+  core [label="Core Pool\nSupervisor · Coder · Researcher · Analyst · Reviewer"];
+  spec [label="Conditional Specialists\nQA · Security · IAM · Privacy", fillcolor="#FFF3D6"];
+  proposal [label="Plans / Findings / Test Requests"];
+  gates [label="Deterministic Gates\nTest · SAST · Policy · DLP · Approval Hash", fillcolor="#E8F8F0"];
+  result [label="VerificationResult + State Delta"];
+  state -> team; team -> core; team -> spec;
+  core -> proposal; spec -> proposal; proposal -> gates -> result;
+  result -> state [label=" re-route / stop", fontsize=9];
+}

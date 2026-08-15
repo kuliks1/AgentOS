@@ -1,0 +1,16 @@
+digraph I {
+  rankdir=TB; graph [bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.46", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.19,0.12"];
+  edge [color="#6F8298", penwidth=1.45, arrowsize=0.72, fontname="Noto Sans CJK SC", fontsize=10];
+  inv [label="Invariant Registry\nowner · scope · severity · check point · remediation", fillcolor="#17324D", fontcolor="white", color="#17324D", width=7.0];
+  a [label="Model-visible content is logged and replayable"];
+  b [label="Tool call/result adjacency and immutable final outcome"];
+  c [label="Tenant/permission/secret boundaries cannot be bypassed"];
+  d [label="Provider unload reaches quiescence and releases effects"];
+  e [label="Committed ProviderInstance stays stable within episode"];
+  tests [label="Test Architecture\nunit/schema · contract/provider · replay/snapshot · cleanup/HMR · world verification · real entry path · live E2E · chaos/security", fillcolor="#E8F6F7", color="#0E7490", width=7.0];
+  gate [label="Release Gate\nfail closed · evidence artifact · regression diff · rollback", fillcolor="#FFF2D8", color="#B68420", width=7.0];
+  inv -> a; inv -> b; inv -> c; inv -> d; inv -> e;
+  a -> tests; b -> tests; c -> tests; d -> tests; e -> tests;
+  tests -> gate;
+}

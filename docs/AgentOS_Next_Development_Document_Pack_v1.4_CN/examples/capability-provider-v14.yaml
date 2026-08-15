@@ -1,0 +1,17 @@
+provider_id: subagent.acp.claude-code
+capability_id: agent.subtask.execute
+provider_version: 2.1.0
+features:
+  output_schema: true
+  depth_limit: true
+  tool_filter: true
+  persona: false
+  continuable: true
+scope: [tenant, project, run, parent_agent]
+data_classes: [internal, confidential]
+regions: [us-west]
+lifecycle:
+  drain_timeout_seconds: 120
+  child_first_disposal: true
+  committed_view: true
+conformance_suite: suite://agent.subtask.execute@1

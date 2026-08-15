@@ -1,0 +1,23 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.22", ranksep="0.34", fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=9.5, color="#9AAABD", fillcolor="#F7FAFC", fontcolor="#17324D", margin="0.13,0.08"];
+  edge [fontname="Noto Sans CJK SC", fontsize=8, color="#6B7C8F", arrowsize=0.7];
+  failure [label="Failure Envelope\n阶段 · 类型 · 影响 · 证据 · 可重试性", fillcolor="#17324D", fontcolor="white", color="#17324D"];
+  classify [label="Failure Classifier", fillcolor="#0F766E", fontcolor="white", color="#0F766E"];
+  transient [label="Transient\nRetry / Equivalent Fallback"];
+  missing [label="Missing Information\nContext / Retrieval"];
+  wrong [label="Wrong Tool\nTool Re-route"];
+  permission [label="Permission\nApproval / Partial Delivery"];
+  capability [label="Insufficient Capability\nSpecialist / Strong Model"];
+  conflict [label="Evidence Conflict\nCross-check / Reviewer"];
+  check [label="Deterministic Check Failed\nCoder Fix / Compensation"];
+  unsafe [label="Unsafe Action\nHuman Gate / Stop", fillcolor="#F5F1E8", color="#B38A3B"];
+  state [label="New State Revision\n只有输入、证据或策略变化后才允许重试", fillcolor="#DDEEF2", color="#0E7490"];
+  failure -> classify;
+  {rank=same; transient; missing; wrong; permission;}
+  {rank=same; capability; conflict; check; unsafe;}
+  classify -> transient; classify -> missing; classify -> wrong; classify -> permission;
+  classify -> capability; classify -> conflict; classify -> check; classify -> unsafe;
+  transient -> state; missing -> state; wrong -> state; permission -> state;
+  capability -> state; conflict -> state; check -> state; unsafe -> state;
+}

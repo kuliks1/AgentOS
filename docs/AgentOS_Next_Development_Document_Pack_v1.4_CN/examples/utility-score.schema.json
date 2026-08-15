@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UtilityScore",
+  "type": "object",
+  "required": ["total"],
+  "properties": {
+    "quality_gain": {"type": "number", "minimum": 0, "maximum": 1},
+    "information_gain": {"type": "number", "minimum": 0, "maximum": 1},
+    "dependency_coverage": {"type": "number", "minimum": 0, "maximum": 1},
+    "risk_reduction": {"type": "number", "minimum": 0, "maximum": 1},
+    "evidence_gain": {"type": "number", "minimum": 0, "maximum": 1},
+    "source_reliability": {"type": "number", "minimum": 0, "maximum": 1},
+    "temporal_relevance": {"type": "number", "minimum": 0, "maximum": 1},
+    "novelty": {"type": "number", "minimum": 0, "maximum": 1},
+    "redundancy": {"type": "number", "minimum": 0, "maximum": 1},
+    "cost": {"type": "number", "minimum": 0},
+    "latency": {"type": "number", "minimum": 0},
+    "context_load": {"type": "number", "minimum": 0},
+    "failure_probability": {"type": "number", "minimum": 0, "maximum": 1},
+    "action_risk": {"type": "number", "minimum": 0, "maximum": 1},
+    "total": {"type": "number"},
+    "reason_codes": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

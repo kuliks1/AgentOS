@@ -1,0 +1,22 @@
+version: 1
+failure_types:
+  transient_provider:
+    next_route: equivalent_fallback
+    max_attempts: 3
+  malformed_output:
+    next_route: schema_repair
+    max_attempts: 1
+  missing_information:
+    next_route: context_router
+  wrong_tool:
+    next_route: tool_router
+  permission_denied:
+    next_route: human_or_stop
+    never_bypass: true
+  insufficient_expertise:
+    next_route: specialist_or_strong_model
+  conflicting_evidence:
+    next_route: verifier_then_conditional_debate
+  non_progress:
+    next_route: narrow_partial_or_stop
+    trigger_after_cycles: 2

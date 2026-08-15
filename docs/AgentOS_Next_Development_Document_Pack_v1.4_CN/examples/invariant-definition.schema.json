@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InvariantDefinition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "invariant_id",
+    "owner",
+    "severity",
+    "checkpoints",
+    "expression"
+  ],
+  "properties": {
+    "invariant_id": {
+      "type": "string"
+    },
+    "owner": {
+      "type": "string"
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "error",
+        "critical"
+      ]
+    },
+    "checkpoints": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "install",
+          "start",
+          "pre_step",
+          "pre_tool",
+          "post_tool",
+          "stop",
+          "replay",
+          "release"
+        ]
+      }
+    },
+    "expression": {
+      "type": "string"
+    },
+    "failure_action": {
+      "enum": [
+        "log",
+        "block",
+        "quarantine",
+        "rollback",
+        "escalate"
+      ]
+    },
+    "evidence_required": {
+      "type": "boolean"
+    }
+  }
+}

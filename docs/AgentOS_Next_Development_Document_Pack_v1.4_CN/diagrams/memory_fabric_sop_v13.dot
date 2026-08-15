@@ -1,0 +1,21 @@
+digraph MemoryFabric {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.34", ranksep="0.45", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.18,0.12"];
+  edge [color="#6F8298", penwidth=1.4, arrowsize=0.72];
+
+  run [label="Run Events / Outcomes / User Confirmation", fillcolor="#17324D", fontcolor="white", color="#17324D", width=6.2];
+  candidate [label="Memory Candidate Extractor\nType · Scope · Provenance · Sensitivity", width=6.2];
+  validate [label="Validation & Governance\nUtility · Conflict · Poisoning · Expiry · Approval", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B", width=6.2];
+  fabric [label="Memory Fabric\nEpisodic · Semantic · Preference · Procedural", fillcolor="#E8F6F7", color="#07809B", width=6.2];
+  pattern [label="Repeated Successful Runs\nPattern Miner / Parameterization", width=6.2];
+  sopcand [label="SOP Candidate\nInputs · Steps · Guards · Verification · Rollback · Permissions", fillcolor="#FFF2D8", color="#B68420", width=6.2];
+  replay [label="Replay · Security/Permission Review · Owner Approval", width=6.2];
+  registry [label="Versioned SOP Registry\nCanary · Metrics · Deprecate · Revoke", fillcolor="#128276", fontcolor="white", color="#128276", width=6.2];
+  runtime [label="Task Compiler / SOP Selector\nExact · Partial · Dynamic Fallback", width=6.2];
+
+  run -> candidate -> validate -> fabric;
+  run -> pattern -> sopcand -> replay -> registry;
+  fabric -> runtime;
+  registry -> runtime;
+  runtime -> run [style=dashed, constraint=false, label=" execution feedback "];
+}

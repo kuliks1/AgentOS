@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ResponsePlan",
+  "type": "object",
+  "required": [
+    "content_blocks",
+    "tone_mode",
+    "humor_budget",
+    "seriousness_score",
+    "persona_version"
+  ],
+  "properties": {
+    "content_blocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "text",
+          "locked"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "source_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "severity": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "tone_mode": {
+      "enum": [
+        "serious",
+        "reliable",
+        "playful",
+        "custom"
+      ]
+    },
+    "humor_budget": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "seriousness_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "persona_version": {
+      "type": "string"
+    },
+    "safety_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "render_constraints": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

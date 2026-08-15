@@ -1,0 +1,14 @@
+
+    digraph G {
+      graph [rankdir=TB, bgcolor="transparent", pad=0.2, nodesep=0.32, ranksep=0.42, splines=ortho, fontname="Noto Sans CJK SC" fontsize=11 color="#6B7C8A" penwidth=1.2];
+      node [fontname="Noto Sans CJK SC" fontsize=10 shape=box style="rounded,filled" color="#AAB7C2" penwidth=1.1 margin="0.14,0.09"]; edge [fontname="Noto Sans CJK SC" fontsize=9 color="#6B7C8A" arrowsize=0.7 penwidth=1.1];
+      subgraph cluster_edge { label="入口"; style="rounded,filled"; fillcolor="#F8FAFC"; color="#D7E3E8"; client [label="Browser / CLI / IDE", fillcolor="#E8F3F6"]; ingress [label="Ingress + Auth", fillcolor="#E9EEF7"]; client -> ingress; }
+      subgraph cluster_app { label="应用与控制面（Kubernetes）"; style="rounded,filled"; fillcolor="#F3FAF8"; color="#BFD7D2"; api [label="API / Task Service", fillcolor="#DFF3ED"]; orch [label="Orchestrator", fillcolor="#DFF3ED"]; ctx [label="Context Service", fillcolor="#DFF3ED"]; approval [label="Approval / Notification", fillcolor="#DFF3ED"]; {rank=same; api; orch; ctx; approval;} }
+      subgraph cluster_worker { label="弹性 Worker 池"; style="rounded,filled"; fillcolor="#FFF9EF"; color="#E4D3B7"; code [label="Coding Workers
+独立 Sandbox 节点池", fillcolor="#FFF0D7"]; res [label="Research Workers", fillcolor="#FFF0D7"]; review [label="Review Workers", fillcolor="#FFF0D7"]; {rank=same; code; res; review;} }
+      subgraph cluster_shared { label="共享基础设施"; style="rounded,filled"; fillcolor="#F8FAFC"; color="#D7E3E8"; temporal [label="Temporal", fillcolor="#F0F3F7"]; pg [label="PostgreSQL", fillcolor="#F0F3F7"]; obj [label="Object Storage", fillcolor="#F0F3F7"]; llm [label="LiteLLM", fillcolor="#F0F3F7"]; mcp [label="MCP Gateways", fillcolor="#F0F3F7"]; otel [label="OTel Collector", fillcolor="#F0F3F7"]; {rank=same; temporal; pg; obj; llm; mcp; otel;} }
+      ingress -> api; api -> temporal; temporal -> orch; orch -> ctx; orch -> code; orch -> res; orch -> review; orch -> approval;
+      code -> obj; res -> obj; ctx -> pg; ctx -> obj; code -> llm; res -> llm; review -> llm; res -> mcp; code -> mcp;
+      api -> otel [style=dashed]; orch -> otel [style=dashed]; code -> otel [style=dashed];
+    }
+    

@@ -1,0 +1,665 @@
+﻿import asyncio
+import os
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import asyncpg
+import httpx
+import jwt
+import pytest
+from sqlalchemy.exc import IntegrityError
+from temporalio.client import Client
+from temporalio.worker import Worker
+
+from agentos_next.actions import ActionEnvelope, ApprovalGrant
+from agentos_next.api import app
+from agentos_next.artifacts import ArtifactService
+from agentos_next.config import get_settings
+from agentos_next.contracts import (
+    AuthorizationRequest,
+    ResourceRef,
+    RuntimeEventEnvelope,
+    SurfaceMode,
+    SurfaceOperation,
+    TaskContract,
+)
+from agentos_next.db import SessionFactory
+from agentos_next.durable import (
+    DurableConflictError,
+    complete_effect,
+    consume_approval,
+    consume_secret_lease,
+    initialize_budget,
+    persist_approval,
+    persist_failure,
+    persist_routing_cycle,
+    persist_secret_lease,
+    prepare_effect,
+    reserve_budget,
+)
+from agentos_next.m1_contracts import (
+    EffectClass,
+    ProviderDescriptor,
+    RepositoryRef,
+    WorkspaceLease,
+    WorkspaceLimits,
+)
+from agentos_next.m1_repositories import (
+    create_workspace_lease,
+    register_provider,
+    register_repository,
+)
+from agentos_next.m2_contracts import (
+    ActionCategory,
+    BudgetReservation,
+    BudgetSnapshot,
+    FailureSignal,
+    FailureType,
+    RoutingPolicy,
+    TaskState,
+)
+from agentos_next.policy import OpaPolicyClient
+from agentos_next.readiness import evaluate_readiness
+from agentos_next.repositories import append_journal_event, create_run, create_task, read_journal
+from agentos_next.router import RulesRouter
+from agentos_next.sandbox import DockerSandbox
+from agentos_next.secrets import SecretBroker
+from agentos_next.security import context_from_jwt
+from agentos_next.workflows import AdaptiveRoutingWorkflow, RoutingWorkflowInput
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(os.getenv("AGENTOS_RUN_INTEGRATION") != "1", reason="integration disabled"),
+]
+
+ADMIN_DSN = "postgresql://agentos:agentos@localhost:5432/agentos"
+APP_DSN = "postgresql://agentos_app:agentos_app@localhost:5432/agentos"
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_postgres_rls_blocks_cross_tenant_access_without_where_clause() -> None:
+    task_a = uuid4()
+    task_b = uuid4()
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        await admin.executemany(
+            """
+            INSERT INTO tasks
+                (tenant_id, project_id, task_id, objective, status, contract, created_at)
+            VALUES ($1, $2, $3, $4, 'CREATED', '{}'::jsonb, $5)
+            """,
+            [
+                ("tenant-a", "project-a", task_a, "A", datetime.now(UTC)),
+                ("tenant-b", "project-b", task_b, "B", datetime.now(UTC)),
+            ],
+        )
+        app = await asyncpg.connect(APP_DSN)
+        try:
+            async with app.transaction():
+                await app.execute("SET LOCAL app.tenant_id = 'tenant-a'")
+                await app.execute("SET LOCAL app.project_id = 'project-a'")
+                rows = await app.fetch("SELECT tenant_id, task_id FROM tasks")
+                assert [(row["tenant_id"], row["task_id"]) for row in rows] == [
+                    ("tenant-a", task_a)
+                ]
+                with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                    await app.execute(
+                        """
+                        INSERT INTO tasks
+                            (tenant_id, project_id, task_id, objective, status,
+                             contract, created_at)
+                        VALUES ('tenant-b', 'project-b', $1, 'spoof', 'CREATED', '{}'::jsonb, $2)
+                        """,
+                        uuid4(),
+                        datetime.now(UTC),
+                    )
+        finally:
+            await app.close()
+    finally:
+        await admin.execute("DELETE FROM tasks WHERE task_id = ANY($1::uuid[])", [task_a, task_b])
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_opa_allows_matching_scope_and_denies_tenant_spoof() -> None:
+    base = {
+        "context": {
+            "tenant_id": "tenant-a",
+            "project_id": "project-a",
+            "scopes": ["artifact.read"],
+        },
+        "request": {
+            "action": "artifact.read",
+            "resource": {"tenant_id": "tenant-a", "project_id": "project-a"},
+        },
+    }
+    async with httpx.AsyncClient(base_url="http://localhost:8181") as client:
+        allowed = await client.post("/v1/data/agentos/authz/decision", json={"input": base})
+        allowed.raise_for_status()
+        assert allowed.json()["result"]["allowed"] is True
+
+        base["request"]["resource"]["tenant_id"] = "tenant-b"
+        denied = await client.post("/v1/data/agentos/authz/decision", json={"input": base})
+        denied.raise_for_status()
+        assert denied.json()["result"] == {
+            "allowed": False,
+            "reason_code": "resource_boundary_denied",
+        }
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_runtime_policy_client_uses_live_opa(context, settings) -> None:
+    decision = await OpaPolicyClient(settings).authorize(
+        context,
+        AuthorizationRequest(
+            action="artifact.read",
+            resource=ResourceRef(
+                type="artifact",
+                id=uuid4(),
+                tenant_id=context.tenant_id,
+                project_id=context.project_id,
+            ),
+        ),
+    )
+    assert decision.allowed is True
+    assert decision.reason_code == "scope_allowed"
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_temporal_default_namespace_is_reachable() -> None:
+    client = await Client.connect("localhost:7233", namespace="default")
+    assert await client.service_client.check_health() is True
+
+
+def test_minio_artifact_round_trip_is_tenant_scoped(context) -> None:
+    service = ArtifactService(get_settings())
+    artifact = service.put(context, b"artifact-smoke", "text/plain")
+    assert artifact.object_key.startswith("tenants/tenant-a/projects/project-a/artifacts/")
+    response = httpx.get(service.presigned_download(context, artifact))
+    assert response.content == b"artifact-smoke"
+    service._client().remove_object(get_settings().minio_bucket, artifact.object_key)
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_task_run_journal_persist_through_runtime_repository(context) -> None:
+    task = TaskContract(objective="persistence smoke")
+    async with SessionFactory(info={"security_context": context}) as session:
+        await create_task(session, context, task)
+        run = await create_run(session, context, task.task_id)
+        event = RuntimeEventEnvelope(
+            idempotency_key="smoke-1",
+            seq=1,
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            task_id=task.task_id,
+            run_id=run.run_id,
+            trace_id=context.trace_id,
+            type="user.message",
+            surface=SurfaceOperation(mode=SurfaceMode.APPEND),
+            payload={"role": "user", "content": "persist me"},
+            policy_ref=context.policy_version,
+            runtime_snapshot_ref="snapshot:smoke",
+        )
+        await append_journal_event(session, context, event)
+        assert await read_journal(session, context, run.run_id) == (event,)
+
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        await admin.execute(
+            "DELETE FROM tasks WHERE tenant_id = $1 AND project_id = $2 AND task_id = $3",
+            context.tenant_id,
+            context.project_id,
+            task.task_id,
+        )
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_m1_registry_and_workspace_are_tenant_scoped(context) -> None:
+    repository = RepositoryRef(
+        provider="local",
+        clone_url="file:///tmp/source.git",
+        owner="local",
+        name=f"repo-{uuid4()}",
+        default_branch="main",
+        pinned_commit="a" * 40,
+    )
+    provider = ProviderDescriptor(
+        provider_id=f"fake-coder-{uuid4()}",
+        provider_version="1.0.0",
+        capability_ids=("coding.patch",),
+        supported_features=frozenset({"python"}),
+        supported_effects=frozenset({EffectClass.R1_REVERSIBLE}),
+        supported_regions=frozenset({"local"}),
+        max_data_classification="internal",
+        requires_sandbox=True,
+        supports_cancellation=True,
+        supports_resume=False,
+        max_concurrency=1,
+    )
+    now = datetime.now(UTC)
+    lease = WorkspaceLease(
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        task_id=uuid4(),
+        run_id=uuid4(),
+        snapshot_id=uuid4(),
+        image_digest="sha256:" + "b" * 64,
+        limits=WorkspaceLimits(
+            cpu_cores=1,
+            memory_mb=512,
+            pids=64,
+            disk_mb=1024,
+            timeout_seconds=60,
+        ),
+        issued_at=now,
+        expires_at=now + timedelta(minutes=1),
+    )
+    async with SessionFactory(info={"security_context": context}) as session:
+        assert await register_repository(session, context, repository) == repository
+        assert await register_provider(session, context, provider) == provider
+        assert await create_workspace_lease(session, context, lease) == lease
+
+    app = await asyncpg.connect(APP_DSN)
+    try:
+        async with app.transaction():
+            await app.execute("SET LOCAL app.tenant_id = 'tenant-b'")
+            await app.execute("SET LOCAL app.project_id = 'project-b'")
+            assert await app.fetchval(
+                "SELECT count(*) FROM repositories WHERE repository_id = $1",
+                repository.repository_id,
+            ) == 0
+            assert await app.fetchval(
+                "SELECT count(*) FROM workspaces WHERE workspace_id = $1",
+                lease.workspace_id,
+            ) == 0
+    finally:
+        await app.close()
+
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        await admin.execute(
+            "DELETE FROM repositories WHERE repository_id = $1", repository.repository_id
+        )
+        await admin.execute("DELETE FROM workspaces WHERE workspace_id = $1", lease.workspace_id)
+        await admin.execute(
+            "DELETE FROM capability_providers WHERE provider_id = $1", provider.provider_id
+        )
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_ephemeral_sandbox_is_non_root_and_has_no_network(tmp_path) -> None:
+    image = os.getenv("AGENTOS_SANDBOX_IMAGE")
+    if image is None:
+        pytest.skip("sandbox image digest not configured")
+    limits = WorkspaceLimits(
+        cpu_cores=1,
+        memory_mb=256,
+        pids=32,
+        disk_mb=512,
+        timeout_seconds=15,
+    )
+    result = await DockerSandbox(image, tmp_path).run(
+        tmp_path,
+        (
+            "-c",
+            "test \"$(id -u)\" != 0 && test ! -e /var/run/docker.sock && "
+            "test -z \"$(ip route 2>/dev/null | grep default)\" && "
+            "touch /workspace/probe && ! touch /root-forbidden 2>/dev/null",
+        ),
+        limits,
+        entrypoint="/bin/sh",
+    )
+    assert result.exit_code == 0, result.stderr
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_m2_routing_cycle_is_immutable_and_tenant_scoped(context) -> None:
+    state = TaskState(task_id=uuid4(), run_id=uuid4(), revision=1, acceptance={"done": True})
+    readiness = evaluate_readiness(())
+    policy = RoutingPolicy(
+        version="routing/rules-v1",
+        allowed_actions=frozenset(ActionCategory),
+        allowed_permissions=frozenset(),
+        max_effect=EffectClass.R4_IRREVERSIBLE,
+    )
+    decision = RulesRouter().route(
+        state,
+        readiness,
+        policy,
+        BudgetSnapshot(remaining_actions=1, remaining_agents=1, remaining_seconds=30),
+        registry_version="static/v1",
+    )
+    async with SessionFactory(info={"security_context": context}) as session:
+        await persist_routing_cycle(session, context, state, readiness, decision)
+
+    app = await asyncpg.connect(APP_DSN)
+    try:
+        async with app.transaction():
+            await app.execute("SET LOCAL app.tenant_id = 'tenant-b'")
+            await app.execute("SET LOCAL app.project_id = 'project-b'")
+            assert await app.fetchval(
+                "SELECT count(*) FROM routing_decisions WHERE run_id = $1", state.run_id
+            ) == 0
+    finally:
+        await app.close()
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        for table in ("routing_decisions", "readiness_snapshots", "task_state_revisions"):
+            await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", state.run_id)
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_temporal_routing_workflow_waits_for_approval_signal() -> None:
+    client = await Client.connect("localhost:7233", namespace="default")
+    queue = f"m2-routing-{uuid4()}"
+    async with Worker(client, task_queue=queue, workflows=[AdaptiveRoutingWorkflow]):
+        handle = await client.start_workflow(
+            AdaptiveRoutingWorkflow.run,
+            RoutingWorkflowInput(run_id="run-signal", readiness_status="WAITING_APPROVAL"),
+            id=f"m2-routing-{uuid4()}",
+            task_queue=queue,
+        )
+        assert await handle.query(AdaptiveRoutingWorkflow.status) == "WAITING"
+        await handle.signal(AdaptiveRoutingWorkflow.approve)
+        result = await handle.result()
+        assert result.status == "ROUTING"
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_temporal_routing_workflow_cancel_and_worker_restart() -> None:
+    client = await Client.connect("localhost:7233", namespace="default")
+    queue = f"m2-restart-{uuid4()}"
+    workflow_id = f"m2-restart-{uuid4()}"
+    async with Worker(client, task_queue=queue, workflows=[AdaptiveRoutingWorkflow]):
+        handle = await client.start_workflow(
+            AdaptiveRoutingWorkflow.run,
+            RoutingWorkflowInput(run_id="run-restart", readiness_status="WAITING_INPUT"),
+            id=workflow_id,
+            task_queue=queue,
+        )
+        assert await handle.query(AdaptiveRoutingWorkflow.status) == "WAITING"
+    async with Worker(client, task_queue=queue, workflows=[AdaptiveRoutingWorkflow]):
+        recovered = client.get_workflow_handle(workflow_id)
+        assert await recovered.query(AdaptiveRoutingWorkflow.status) == "WAITING"
+        await recovered.signal(AdaptiveRoutingWorkflow.cancel)
+        result = await recovered.result()
+        assert result["status"] == "CANCELLED"
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_m2_task_and_run_real_api_entry(settings) -> None:
+    now = datetime.now(UTC)
+    token = jwt.encode(
+        {
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
+            "sub": "api-user",
+            "tenant_id": "tenant-a",
+            "project_id": "project-a",
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(minutes=5),
+            "roles": ["developer"],
+            "scopes": ["task.create"],
+            "policy_version": settings.policy_version,
+            "data_policy": {"max_classification": "internal"},
+        },
+        settings.jwt_signing_key,
+        algorithm=settings.jwt_algorithm,
+    )
+    from agentos_next.config import get_settings as settings_dependency
+
+    app.dependency_overrides[settings_dependency] = lambda: settings
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            created = await client.post(
+                "/v1/tasks",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"objective": "route through real API", "acceptance_criteria": ["done"]},
+            )
+            assert created.status_code == 201, created.text
+            task_id = created.json()["task_id"]
+            run = await client.post(
+                f"/v1/tasks/{task_id}/runs",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert run.status_code == 201, run.text
+            run_id = run.json()["run_id"]
+            api_context = context_from_jwt(
+                token, settings, request_id="api-test", trace_id="api-test"
+            )
+            state = TaskState(
+                task_id=task_id,
+                run_id=run_id,
+                revision=1,
+                acceptance={"done": True},
+            )
+            readiness = evaluate_readiness(())
+            policy = RoutingPolicy(
+                version="routing/rules-v1",
+                allowed_actions=frozenset(ActionCategory),
+                allowed_permissions=frozenset(),
+                max_effect=EffectClass.R4_IRREVERSIBLE,
+            )
+            decision = RulesRouter().route(
+                state,
+                readiness,
+                policy,
+                BudgetSnapshot(
+                    remaining_actions=1, remaining_agents=1, remaining_seconds=30
+                ),
+                registry_version="static/v1",
+            )
+            async with SessionFactory(info={"security_context": api_context}) as session:
+                await persist_routing_cycle(session, api_context, state, readiness, decision)
+            state_response = await client.get(
+                f"/v1/runs/{run_id}/state",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            decisions_response = await client.get(
+                f"/v1/runs/{run_id}/routing-decisions",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert state_response.status_code == 200
+            assert state_response.json()["revision"] == 1
+            assert decisions_response.status_code == 200
+            assert decisions_response.json()[0]["decision_id"] == str(decision.decision_id)
+    finally:
+        app.dependency_overrides.clear()
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        for table in ("routing_decisions", "readiness_snapshots", "task_state_revisions"):
+            await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", run_id)
+        await admin.execute("DELETE FROM tasks WHERE task_id = $1", task_id)
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_effect_and_approval_survive_new_database_session(context) -> None:
+    action = ActionEnvelope(
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        run_id=uuid4(),
+        capability_id="git.publish",
+        effect_class=EffectClass.R4_IRREVERSIBLE,
+        target="refs/heads/main",
+        parameters={"commit": "a" * 40},
+        idempotency_key=f"durable-{uuid4()}",
+    )
+    grant = ApprovalGrant(
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        action_hash=action.canonical_hash(),
+        approved_by="reviewer",
+        expires_at=datetime.now(UTC) + timedelta(minutes=5),
+    )
+    async with SessionFactory(info={"security_context": context}) as session:
+        await persist_approval(session, context, grant)
+        await consume_approval(session, context, grant.approval_id, action)
+        assert await prepare_effect(session, context, action) is None
+        await complete_effect(session, context, action.idempotency_key, {"commit": "a" * 40})
+    async with SessionFactory(info={"security_context": context}) as restarted_session:
+        assert await prepare_effect(restarted_session, context, action) == {"commit": "a" * 40}
+
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        await admin.execute(
+            "DELETE FROM approval_grants WHERE approval_id = $1", grant.approval_id
+        )
+        await admin.execute(
+            "DELETE FROM effect_records WHERE idempotency_key = $1", action.idempotency_key
+        )
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_budget_failure_and_secret_are_durable(context) -> None:
+    run_id = uuid4()
+    failure = FailureSignal(
+        type=FailureType.TRANSIENT,
+        stage="execute",
+        source="provider",
+        retryable=True,
+        attempt_count=1,
+        state_revision=1,
+        recommended_route=ActionCategory.RETRY_WITH_CHANGE,
+    )
+    broker = SecretBroker({"github-app": "must-not-be-persisted"})
+    lease = broker.issue(
+        "github-app", action_hash="c" * 64, audience="git-publisher"
+    )
+    async with SessionFactory(info={"security_context": context}) as session:
+        await initialize_budget(
+            session,
+            context,
+            run_id,
+            BudgetSnapshot(remaining_actions=1, remaining_agents=1, remaining_seconds=30),
+        )
+        remaining = await reserve_budget(
+            session,
+            context,
+            BudgetReservation(
+                run_id=run_id, state_revision=1, actions=1, agents=1, seconds=10
+            ),
+        )
+        assert remaining.remaining_actions == 0
+        await persist_failure(session, context, run_id, failure)
+        await persist_secret_lease(session, context, lease, "vault://github-app")
+    async with SessionFactory(info={"security_context": context}) as restarted:
+        assert await consume_secret_lease(
+            restarted,
+            context,
+            lease.capability_token,
+            action_hash="c" * 64,
+            audience="git-publisher",
+        ) == "vault://github-app"
+        with pytest.raises(PermissionError, match="secret_lease_already_consumed"):
+            await consume_secret_lease(
+                restarted,
+                context,
+                lease.capability_token,
+                action_hash="c" * 64,
+                audience="git-publisher",
+            )
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        stored = await admin.fetchval(
+            "SELECT token_hash FROM secret_leases WHERE lease_id = $1", lease.lease_id
+        )
+        assert stored != lease.capability_token
+        assert "must-not-be-persisted" not in stored
+        for table in ("budget_reservations", "budget_accounts", "failure_signals"):
+            await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", run_id)
+        await admin.execute("DELETE FROM secret_leases WHERE lease_id = $1", lease.lease_id)
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_budget_reservation_is_atomic_under_concurrency(context) -> None:
+    run_id = uuid4()
+    async with SessionFactory(info={"security_context": context}) as session:
+        await initialize_budget(
+            session,
+            context,
+            run_id,
+            BudgetSnapshot(remaining_actions=1, remaining_agents=1, remaining_seconds=10),
+        )
+
+    async def compete() -> object:
+        async with SessionFactory(info={"security_context": context}) as session:
+            try:
+                return await reserve_budget(
+                    session,
+                    context,
+                    BudgetReservation(
+                        run_id=run_id,
+                        state_revision=1,
+                        actions=1,
+                        agents=1,
+                        seconds=10,
+                    ),
+                )
+            except DurableConflictError as exc:
+                return exc
+
+    results = await asyncio.gather(compete(), compete())
+    assert sum(isinstance(result, BudgetSnapshot) for result in results) == 1
+    assert sum(
+        isinstance(result, DurableConflictError) and str(result) == "budget_exhausted"
+        for result in results
+    ) == 1
+
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        assert await admin.fetchval(
+            "SELECT count(*) FROM budget_reservations WHERE run_id = $1", run_id
+        ) == 1
+        await admin.execute("DELETE FROM budget_reservations WHERE run_id = $1", run_id)
+        await admin.execute("DELETE FROM budget_accounts WHERE run_id = $1", run_id)
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_state_revision_and_routing_decision_are_append_only(context) -> None:
+    state = TaskState(task_id=uuid4(), run_id=uuid4(), revision=1, acceptance={"done": True})
+    readiness = evaluate_readiness(())
+    policy = RoutingPolicy(
+        version="routing/rules-v1",
+        allowed_actions=frozenset(ActionCategory),
+        allowed_permissions=frozenset(),
+        max_effect=EffectClass.R4_IRREVERSIBLE,
+    )
+    decision = RulesRouter().route(
+        state,
+        readiness,
+        policy,
+        BudgetSnapshot(remaining_actions=1, remaining_agents=1, remaining_seconds=10),
+        registry_version="static/v1",
+    )
+    async with SessionFactory(info={"security_context": context}) as first:
+        await persist_routing_cycle(first, context, state, readiness, decision)
+    async with SessionFactory(info={"security_context": context}) as second:
+        with pytest.raises(IntegrityError):
+            await persist_routing_cycle(second, context, state, readiness, decision)
+        await second.rollback()
+
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        for table in ("routing_decisions", "readiness_snapshots", "task_state_revisions"):
+            assert await admin.fetchval(
+                f"SELECT count(*) FROM {table} WHERE run_id = $1", state.run_id
+            ) == 1
+            await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", state.run_id)
+    finally:
+        await admin.close()

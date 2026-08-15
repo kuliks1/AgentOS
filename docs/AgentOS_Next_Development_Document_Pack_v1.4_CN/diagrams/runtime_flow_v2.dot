@@ -1,0 +1,22 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="transparent", pad=0.18, nodesep=0.30, ranksep=0.38, splines=ortho, fontname="Noto Sans CJK SC"];
+ node [fontname="Noto Sans CJK SC", fontsize=9.5, shape=box, style="rounded,filled", color="#AAB7C2", margin="0.14,0.09"];
+ edge [fontname="Noto Sans CJK SC", fontsize=8.5, color="#6B7C8A", arrowsize=0.65];
+ u [label="用户 / Event / Schedule", fillcolor="#E8F3F6"];
+ tc [label="TaskContract\n目标、验收、风险、预算、人格", fillcolor="#E9EEF7"];
+ tp [label="TeamPlan + DAG\n最小团队、并行、停止条件", fillcolor="#DFF3ED", color="#70AFA3"];
+ wf [label="Temporal Workflow\n持久化生命周期", fillcolor="#DFF3ED", color="#70AFA3"];
+ cg [label="Context Compiler + Agent Graph\n隔离上下文执行", fillcolor="#DFF3ED", color="#70AFA3"];
+ w1 [label="Coder", fillcolor="#FFF0D7", color="#D8A451"];
+ w2 [label="Researcher / Analyst", fillcolor="#FFF0D7", color="#D8A451"];
+ rev [label="Verifier / Reviewer", fillcolor="#FDECEC", color="#C88181"];
+ dec [label="Confidence Controller", fillcolor="#E9EEF7"];
+ rp [label="ResponsePlan\n锁定事实与可渲染解释", fillcolor="#E8F3F6"];
+ pp [label="Persona Pipeline\nHumor Gate + Serious Mode", fillcolor="#EFE6F7", color="#AA86C5"];
+ out [label="结果 + Artifact + 可恢复状态", fillcolor="#E8F3F6"];
+ u -> tc -> tp -> wf -> cg;
+ cg -> w1; cg -> w2; {rank=same; w1; w2;}
+ w1 -> rev; w2 -> rev; rev -> dec;
+ dec -> cg [label="有界修订", color="#B42318", fontcolor="#B42318"];
+ dec -> rp -> pp -> out;
+}

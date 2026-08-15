@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentos.local/schemas/capability-gap.schema.json",
+  "title": "CapabilityGap",
+  "type": "object",
+  "required": ["gap_id", "type", "description", "blocking", "required_for", "recovery_options", "status"],
+  "properties": {
+    "gap_id": {"type": "string"},
+    "type": {"enum": ["information", "data", "tool", "capability", "credential", "permission", "provider", "environment", "verification", "human_decision", "policy_conflict"]},
+    "description": {"type": "string"},
+    "blocking": {"type": "boolean"},
+    "required_for": {"type": "array", "items": {"type": "string"}},
+    "recovery_options": {"type": "array", "items": {"enum": ["reuse", "substitute", "acquire", "build", "narrow_scope", "ask_user", "approval", "partial_deliver", "retry_later", "stop"]}},
+    "prohibited_recovery": {"type": "array", "items": {"type": "string"}},
+    "status": {"enum": ["open", "recovering", "resolved", "accepted_degradation", "blocked"]}
+  },
+  "additionalProperties": false
+}

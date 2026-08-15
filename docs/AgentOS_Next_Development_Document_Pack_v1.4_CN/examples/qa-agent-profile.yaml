@@ -1,0 +1,16 @@
+id: qa-test-architect
+version: "1.0"
+role: specialist
+capabilities:
+  - test.strategy
+  - test.boundary_analysis
+  - test.property_based
+  - test.concurrency
+allowed_tools:
+  - repo.read
+  - test.results.read
+forbidden:
+  - test.result.override
+  - git.merge
+  - permission.grant
+output_schema: specialist-finding

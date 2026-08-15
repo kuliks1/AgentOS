@@ -1,0 +1,67 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.20, nodesep=0.27, ranksep=0.40, splines=ortho, fontname="Noto Sans CJK SC", fontsize=11, color="#6B7C8A"];
+  node [fontname="Noto Sans CJK SC", fontsize=9.5, shape=box, style="rounded,filled", color="#AAB7C2", margin="0.13,0.08"];
+  edge [fontname="Noto Sans CJK SC", fontsize=8.5, color="#6B7C8A", arrowsize=0.65];
+
+  subgraph cluster_ui { label="交互层"; style="rounded,filled"; color="#D7E3E8"; fillcolor="#F8FAFC"; fontcolor="#17324D";
+    chat [label="Web / Chat\n任务、反馈、人格开关", fillcolor="#E8F3F6"];
+    dev [label="CLI / SDK / Git\n自动化入口", fillcolor="#E8F3F6"];
+    ide [label="IDE via ACP\n项目上下文与进度", fillcolor="#E8F3F6"];
+    event [label="Schedule / Event\n定时与事件触发", fillcolor="#E8F3F6"];
+    {rank=same; chat; dev; ide; event;}
+  }
+  subgraph cluster_control { label="控制面"; style="rounded,filled"; color="#D7E3E8"; fillcolor="#F8FAFC"; fontcolor="#17324D";
+    task [label="Task / Run / Event\n状态与幂等", fillcolor="#E9EEF7"];
+    catalog [label="Catalog\nAgent / Skill / Workflow", fillcolor="#E9EEF7"];
+    policy [label="Policy / Budget / Approval\n风险、成本、权限", fillcolor="#E9EEF7"];
+    persona [label="Persona Studio / Evals\n人格、反馈、版本", fillcolor="#E9EEF7"];
+    {rank=same; task; catalog; policy; persona;}
+  }
+  subgraph cluster_brain { label="智能控制层"; style="rounded,filled"; color="#BFD7D2"; fillcolor="#F3FAF8"; fontcolor="#0F766E";
+    intent [label="Intent Compiler\n目标、约束、缺口", fillcolor="#DFF3ED", color="#70AFA3"];
+    team [label="Team Composer\n最小动态团队", fillcolor="#DFF3ED", color="#70AFA3"];
+    plan [label="Plan DAG + Decision Ledger\n验收、假设、停止条件", fillcolor="#DFF3ED", color="#70AFA3"];
+    conf [label="Confidence Controller\n完成 / 修订 / 升级 / 问人", fillcolor="#DFF3ED", color="#70AFA3"];
+    {rank=same; intent; team; plan; conf;}
+  }
+  subgraph cluster_orch { label="编排与上下文"; style="rounded,filled"; color="#BFD7D2"; fillcolor="#F3FAF8"; fontcolor="#0F766E";
+    temporal [label="Temporal\nSchedule、Retry、恢复", fillcolor="#DFF3ED", color="#70AFA3"];
+    agentgraph [label="LangGraph / Deep Agents\n受控子图、HITL", fillcolor="#DFF3ED", color="#70AFA3"];
+    context [label="Context Compiler\n检索、预算、压缩、快照", fillcolor="#DFF3ED", color="#70AFA3"];
+    compose [label="Content Composer\n锁定事实与动作", fillcolor="#DFF3ED", color="#70AFA3"];
+    {rank=same; temporal; agentgraph; context; compose;}
+  }
+  subgraph cluster_exec { label="执行层"; style="rounded,filled"; color="#E4D3B7"; fillcolor="#FFF9EF"; fontcolor="#A75D05";
+    coder [label="Coder\nOpenHands + Sandbox", fillcolor="#FFF0D7", color="#D8A451"];
+    research [label="Researcher\n搜索、文档、Evidence", fillcolor="#FFF0D7", color="#D8A451"];
+    analyst [label="Analyst\n综合、趋势、决策", fillcolor="#FFF0D7", color="#D8A451"];
+    reviewer [label="Reviewer / Verifier\n测试、证据、异模型审查", fillcolor="#FDECEC", color="#C88181"];
+    {rank=same; coder; research; analyst; reviewer;}
+  }
+  subgraph cluster_voice { label="人格体验层"; style="rounded,filled"; color="#D6C8E5"; fillcolor="#FAF7FD"; fontcolor="#6B3FA0";
+    situ [label="Situation Classifier\n场合、受众、严重度", fillcolor="#EFE6F7", color="#AA86C5"];
+    render [label="Persona Renderer\n温度、直接、幽默", fillcolor="#EFE6F7", color="#AA86C5"];
+    critic [label="Humor Critic + Serious Mode\n相关、重复、冒犯、收声", fillcolor="#FDECEC", color="#C88181"];
+    {rank=same; situ; render; critic;}
+  }
+  subgraph cluster_io { label="模型、工具、数据与治理"; style="rounded,filled"; color="#D7E3E8"; fillcolor="#F8FAFC"; fontcolor="#17324D";
+    llm [label="LiteLLM Gateway\n多模型、Fallback、预算", fillcolor="#E8F3F6"];
+    mcp [label="MCP Tool Gateway\n权限、审计、裁剪", fillcolor="#E8F3F6"];
+    store [label="PostgreSQL + Object Store\n状态、Artifact、Decision", fillcolor="#F0F3F7"];
+    idx [label="pgvector + 代码/Evidence 索引\n检索不等于事实", fillcolor="#F0F3F7"];
+    otel [label="OpenTelemetry + Evals\n质量、成本、安全、人格", fillcolor="#F0F3F7"];
+    {rank=same; llm; mcp; store; idx; otel;}
+  }
+
+  chat -> task; dev -> task; ide -> task; event -> temporal;
+  task -> intent -> team -> plan -> temporal -> agentgraph -> context;
+  context -> coder; context -> research; context -> analyst;
+  coder -> reviewer; research -> reviewer; analyst -> reviewer;
+  reviewer -> conf; conf -> plan [label="有界修订", color="#B42318", fontcolor="#B42318"];
+  conf -> compose [label="通过/部分交付"];
+  compose -> situ -> render -> critic -> chat;
+  agentgraph -> llm; coder -> llm; research -> llm; analyst -> llm; render -> llm;
+  coder -> mcp; research -> mcp; analyst -> mcp;
+  context -> store; context -> idx; task -> store; temporal -> store;
+  agentgraph -> otel [style=dashed]; llm -> otel [style=dashed]; mcp -> otel [style=dashed]; critic -> otel [style=dashed];
+}

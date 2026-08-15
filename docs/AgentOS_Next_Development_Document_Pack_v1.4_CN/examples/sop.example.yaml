@@ -1,0 +1,48 @@
+id: daily-ai-intelligence
+version: "3.2"
+owner: research-team
+status: active
+trigger:
+  task_types: [daily_intelligence]
+  intent_patterns: ["每日 AI 情报", "行业日报"]
+preconditions:
+  - source_policy_available
+  - publish_channel_available
+inputs:
+  topic: string
+  date_range: date_range
+steps:
+  - id: discover
+    capability: research.discover
+    approval: none
+  - id: deduplicate
+    capability: content.deduplicate
+    depends_on: [discover]
+    approval: none
+  - id: analyze
+    capability: intelligence.analyze_changes
+    depends_on: [deduplicate]
+    approval: none
+  - id: verify
+    capability: evidence.verify
+    depends_on: [analyze]
+    approval: none
+  - id: publish
+    capability: channel.publish
+    depends_on: [verify]
+    approval: conditional
+guards:
+  minimum_sources: 3
+  max_external_cost_usd: 5
+verification:
+  - claim_evidence_coverage >= 0.95
+  - no_unverified_key_numbers
+rollback:
+  - retract_published_artifact
+permissions:
+  - web.read
+  - channel.write
+metrics:
+  - success_rate
+  - freshness
+  - human_edit_distance

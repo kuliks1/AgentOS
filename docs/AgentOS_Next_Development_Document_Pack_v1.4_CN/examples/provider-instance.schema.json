@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProviderInstance",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider_instance_id",
+    "provider_id",
+    "version",
+    "runtime_snapshot_ref",
+    "state",
+    "started_at"
+  ],
+  "properties": {
+    "provider_instance_id": {
+      "type": "string"
+    },
+    "provider_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "runtime_snapshot_ref": {
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "REGISTERED",
+        "STARTING",
+        "ACTIVE",
+        "DRAINING",
+        "STOPPING",
+        "STOPPED",
+        "FAILED",
+        "QUARANTINED"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "committed_consumers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "effect_journal_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scope_ref": {
+      "type": "string"
+    }
+  }
+}

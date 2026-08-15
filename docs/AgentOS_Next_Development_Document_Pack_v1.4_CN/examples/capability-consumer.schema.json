@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CapabilityConsumerRequirement",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capability_id",
+    "required_features"
+  ],
+  "properties": {
+    "capability_id": {
+      "type": "string"
+    },
+    "required_features": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "preferred_providers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "max_cost": {
+      "type": "number"
+    },
+    "max_latency_ms": {
+      "type": "integer"
+    },
+    "scope_ref": {
+      "type": "string"
+    },
+    "fallback": {
+      "enum": [
+        "substitute",
+        "gap",
+        "stop"
+      ]
+    }
+  }
+}

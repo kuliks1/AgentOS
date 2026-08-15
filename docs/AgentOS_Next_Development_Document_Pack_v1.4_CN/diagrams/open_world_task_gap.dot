@@ -1,0 +1,25 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad=0.2, nodesep=0.35, ranksep=0.42, fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#52606D", fontname="Noto Sans CJK SC", fontsize=10];
+  edge [color="#7B8794", arrowsize=0.7];
+  task [label="Novel User Goal", fillcolor="#E8F1FF"];
+  comp [label="Open-world Task Compiler\nGoal · Outputs · Constraints · Capabilities"];
+  sop [label="Approved SOP Match?"];
+  cap [label="Capability Graph + Provider Match", fillcolor="#EFE8FF"];
+  ready [label="Task Readiness"];
+  gap [label="Gap Classifier\nInfo · Data · Tool · Capability · Credential · Permission · Provider · Environment · Human"];
+  sub [label="Substitute"];
+  acq [label="Acquire / Ask / Approval"];
+  build [label="Build Temporary Capability\nin Sandbox"];
+  partial [label="Partial Delivery"];
+  stop [label="Safe Stop / Unsupported"];
+  exec [label="Execute + Verify", fillcolor="#E8F8F0"];
+  task -> comp -> sop;
+  sop -> ready [label=" yes", fontsize=9];
+  sop -> cap [label=" no", fontsize=9];
+  cap -> ready;
+  ready -> exec [label=" ready", fontsize=9];
+  ready -> gap [label=" gaps", fontsize=9];
+  gap -> sub; gap -> acq; gap -> build; gap -> partial; gap -> stop;
+  sub -> exec; acq -> ready; build -> exec;
+}

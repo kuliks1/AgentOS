@@ -1,0 +1,16 @@
+id: security-specialist
+version: "1.0"
+role: specialist
+capabilities:
+  - security.threat_model
+  - security.code_review
+  - security.scan_interpretation
+allowed_tools:
+  - repo.read
+  - security.results.read
+forbidden:
+  - policy.write
+  - secret.read
+  - permission.grant
+  - gate.override
+output_schema: specialist-finding

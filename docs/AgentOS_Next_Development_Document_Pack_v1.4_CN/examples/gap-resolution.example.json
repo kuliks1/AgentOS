@@ -1,0 +1,16 @@
+{
+  "gap": {
+    "id": "gap_01",
+    "category": "DATA",
+    "description": "7 家公司未公开收入数据",
+    "blocking": false
+  },
+  "selected_strategy": "PARTIAL_DELIVER",
+  "coverage": "43/50",
+  "impact": "排名置信度降为 MEDIUM",
+  "options": [
+    "请求付费数据库权限",
+    "等待来源恢复",
+    "先交付 43 家报告"
+  ]
+}

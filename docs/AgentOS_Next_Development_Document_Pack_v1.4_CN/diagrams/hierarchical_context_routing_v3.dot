@@ -1,0 +1,23 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.36", fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=10, color="#9AAABD", fillcolor="#F7FAFC", fontcolor="#17324D", margin="0.16,0.08"];
+  edge [fontname="Noto Sans CJK SC", fontsize=8, color="#6B7C8F", arrowsize=0.7];
+  world [label="Artifacts / Memory / Repositories / Documents\n百万级候选", fillcolor="#17324D", fontcolor="white", color="#17324D"];
+  perm [label="Permission + Metadata Filter\n租户 · 项目 · 版本 · 时间 · 敏感性"];
+  retrieve [label="Candidate Retrieval\nlexical · vector · graph · exact id"];
+  rerank [label="Utility Rerank\nRelevance · Information Gain · Dependency\nReliability · Temporal · Redundancy · Cost", fillcolor="#0F766E", fontcolor="white", color="#0F766E"];
+  meta [label="1. Metadata / Title / Repo Map"];
+  summary [label="2. Summary / Section Index"];
+  section [label="3. Relevant Section / Module"];
+  chunk [label="4. Chunk / Symbol / Table / Claim"];
+  span [label="5. Span / Lines / Call Chain"];
+  full [label="6. Full Artifact（必要时）", fillcolor="#F5F1E8", color="#B38A3B"];
+  pack [label="Budgeted Context Pack\nContext Snapshot + Source Map", fillcolor="#DDEEF2", color="#0E7490"];
+  model [label="Agent / Model\n只看当前最小充分上下文"];
+  world -> perm -> retrieve -> rerank -> meta -> summary -> section -> chunk -> span -> full -> pack -> model;
+  meta -> pack [label="enough", style=dashed];
+  summary -> pack [label="enough", style=dashed];
+  section -> pack [label="enough", style=dashed];
+  chunk -> pack [label="enough", style=dashed];
+  span -> pack [label="enough", style=dashed];
+}

@@ -1,0 +1,35 @@
+{
+  "task_id": "task_20260813_001",
+  "type": "coding",
+  "objective": "为服务增加请求去重并补充测试",
+  "constraints": [
+    "保持公开 API 兼容",
+    "不得访问生产网络"
+  ],
+  "acceptance_criteria": [
+    "新增并发去重测试",
+    "全部测试通过",
+    "Reviewer 无阻塞问题"
+  ],
+  "artifact_refs": [
+    "repo://demo/service"
+  ],
+  "allowed_tools": [
+    "repo.read",
+    "shell.test",
+    "repo.patch"
+  ],
+  "risk_level": "medium",
+  "reversibility": "reversible",
+  "budget": {
+    "max_steps": 18,
+    "max_agents": 3,
+    "max_revision_loops": 2,
+    "max_cost": 8.0,
+    "max_duration_seconds": 3600
+  },
+  "personality_policy": {
+    "persona_id": "reliable-partner",
+    "humor_budget": 1
+  }
+}

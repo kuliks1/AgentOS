@@ -1,0 +1,38 @@
+{
+  "task": {
+    "type": "coding.change",
+    "objective": "修复支付回调重复处理",
+    "risk_level": "medium"
+  },
+  "state": {
+    "phase": "verify",
+    "facts": [
+      "问题仅发生在异步回调"
+    ],
+    "information_needs": [
+      "确认是否缺少幂等键"
+    ],
+    "failures": [
+      {
+        "type": "test_failure",
+        "detail": "并发回调测试失败"
+      }
+    ],
+    "budget_remaining": {
+      "agents": 2,
+      "cost": 4.0
+    }
+  },
+  "expected_decision": {
+    "selected_action": "call_specialist_agent",
+    "target": "coder",
+    "constraints": [
+      "do_not_spawn_parallel_coders",
+      "run_deterministic_tests_after_fix"
+    ],
+    "stop_if": [
+      "all_acceptance_tests_pass",
+      "review_has_no_blocker"
+    ]
+  }
+}

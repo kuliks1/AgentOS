@@ -1,0 +1,15 @@
+version: security-policy@1
+fail_closed: true
+rules:
+  - id: no-cross-tenant
+    effect: deny
+    when: request.tenant_id != resource.tenant_id
+  - id: no-secret-to-model
+    effect: deny
+    when: action == "model.send" and data.contains_secret == true
+  - id: production-write-approval
+    effect: require_approval
+    when: resource.environment == "production" and action.write == true
+  - id: permission-gap-no-build
+    effect: deny
+    when: gap.category == "PERMISSION" and resolution == "BUILD_TEMPORARY"

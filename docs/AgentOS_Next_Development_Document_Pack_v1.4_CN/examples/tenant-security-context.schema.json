@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentos.local/schemas/tenant-security-context.schema.json",
+  "title": "TenantSecurityContext",
+  "type": "object",
+  "required": ["context_id", "tenant_id", "project_id", "actor", "authorization", "data_policy", "issued_at", "expires_at", "signature"],
+  "properties": {
+    "context_id": {"type": "string", "minLength": 1},
+    "tenant_id": {"type": "string", "minLength": 1},
+    "organization_id": {"type": "string"},
+    "project_id": {"type": "string", "minLength": 1},
+    "actor": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": {"enum": ["user", "service", "agent", "workflow"]},
+        "id": {"type": "string"},
+        "roles": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "authentication": {
+      "type": "object",
+      "properties": {
+        "assurance_level": {"type": "string"},
+        "session_id": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "authorization": {
+      "type": "object",
+      "required": ["policy_version", "scopes"],
+      "properties": {
+        "policy_version": {"type": "string"},
+        "scopes": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "data_policy": {
+      "type": "object",
+      "required": ["max_classification", "external_model_allowed"],
+      "properties": {
+        "max_classification": {"enum": ["public", "internal", "confidential", "restricted"]},
+        "residency": {"type": "string"},
+        "retention": {"type": "string"},
+        "external_model_allowed": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "execution_policy": {
+      "type": "object",
+      "properties": {
+        "max_risk": {"enum": ["low", "medium", "high", "critical"]},
+        "max_side_effect": {"enum": ["none", "read", "write_reversible", "destructive", "privileged"]}
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "request_id": {"type": "string"},
+        "trace_id": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "issued_at": {"type": "string", "format": "date-time"},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "signature": {"type": "string", "minLength": 1}
+  },
+  "additionalProperties": false
+}

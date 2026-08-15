@@ -1,0 +1,20 @@
+digraph G {
+  graph [rankdir=LR, bgcolor="white", pad=0.2, nodesep=0.28, ranksep=0.45, fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#52606D", fontname="Noto Sans CJK SC", fontsize=9];
+  edge [color="#7B8794", arrowsize=0.65];
+  contract [label="Contract + TSC"];
+  ready [label="Readiness"];
+  repo [label="Repo Prepare\nBaseline Tests"];
+  plan [label="Plan"];
+  code [label="Coder\nSandbox", fillcolor="#E8F1FF"];
+  qa [label="QA Agent\nTest Design"];
+  checks [label="Build/Test/Lint/Type\nSAST/SCA/Secret Scan", fillcolor="#E8F8F0"];
+  sec [label="Security/IAM/Privacy\nConditional"];
+  review [label="Reviewer"];
+  fix [label="Bounded Fix"];
+  approval [label="Action Hash + Approval", fillcolor="#FFF3D6"];
+  publish [label="Short-lived Token\nPublish"];
+  contract -> ready -> repo -> plan -> code -> qa -> checks -> sec -> review;
+  review -> fix [label=" blocking", fontsize=8]; fix -> checks;
+  review -> approval [label=" pass", fontsize=8]; approval -> publish;
+}

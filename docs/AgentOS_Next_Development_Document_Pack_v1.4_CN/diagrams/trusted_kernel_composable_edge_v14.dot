@@ -1,0 +1,23 @@
+digraph K {
+  rankdir=LR; graph [bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.46", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.19,0.12"];
+  edge [color="#6F8298", penwidth=1.45, arrowsize=0.72, fontname="Noto Sans CJK SC", fontsize=10];
+  subgraph cluster_kernel { label="Trusted Kernel"; color="#8B2E3B"; penwidth=2;
+    id [label="Identity + TenantSecurityContext", fillcolor="#F8E7EA", color="#8B2E3B"];
+    auth [label="PDP / PEP / Resource AuthZ", fillcolor="#F8E7EA", color="#8B2E3B"];
+    audit [label="Audit + Event Contract", fillcolor="#F8E7EA", color="#8B2E3B"];
+    secret [label="Approval + Secret Broker", fillcolor="#F8E7EA", color="#8B2E3B"];
+    ext [label="Extension Verifier + Trust Store", fillcolor="#F8E7EA", color="#8B2E3B"];
+    id -> auth -> audit -> secret -> ext;
+  }
+  subgraph cluster_runtime { label="Composable Runtime"; color="#0E7490"; penwidth=2;
+    profile [label="Runtime Profiles / Bundles / Typed Patches", fillcolor="#E8F6F7", color="#0E7490"];
+    seam [label="Capability Seams", fillcolor="#E8F6F7", color="#0E7490"];
+    provider [label="Provider Episodes / Scoped Realms", fillcolor="#E8F6F7", color="#0E7490"];
+    plugins [label="Model · Tool · Agent · Memory · UI · Compaction · Connectors", fillcolor="#E8F6F7", color="#0E7490"];
+    profile -> seam -> provider -> plugins;
+  }
+  ext -> profile [label="signed + policy admitted"];
+  auth -> provider [style=dashed, label="effective permission"];
+  audit -> seam [style=dashed, label="events + invariants"];
+}

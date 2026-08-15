@@ -1,0 +1,19 @@
+version: 1
+name: coding-supervisor
+role: supervisor
+model: planner
+skills:
+  - task-decomposition
+  - coding-workflow
+allowed_tools:
+  - task.create_subtask
+  - artifact.read_summary
+  - decision_ledger.write
+budget:
+  max_steps: 20
+  max_subagents: 4
+  max_revision_loops: 2
+context:
+  raw_tool_output: false
+  max_tokens: 24000
+output_schema: agent-result.schema.json

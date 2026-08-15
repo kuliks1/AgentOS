@@ -1,0 +1,24 @@
+digraph SecurityPlane {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.34", ranksep="0.44", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.18,0.12"];
+  edge [color="#6F8298", penwidth=1.4, arrowsize=0.72];
+
+  user [label="User / Service", fillcolor="#17324D", fontcolor="white", color="#17324D", width=6.2];
+  idp [label="Identity Provider\n认证 · MFA · Session", width=6.2];
+  tsc [label="TenantSecurityContext\nTenant · Project · Actor · Policy · Data/Execution Limits", fillcolor="#E6EEF7", color="#4978A8", width=6.2];
+  pep [label="Policy Enforcement Points\nAPI · Context · Model · Tool · Artifact · Memory · Workflow", width=6.2];
+  pdp [label="Policy Decision Point\nResource-level AuthZ · Risk · Residency · Provider Policy", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B", width=6.2];
+  approval [label="ActionEnvelope Approval\nCanonical Hash · Expiry · One-time", fillcolor="#FFF2D8", color="#B68420", width=6.2];
+  secret [label="Secret Broker\nJIT Capability Credential bound to action/resource/run", width=6.2];
+  exec [label="Tool / Model / Worker\nScoped Execution", width=6.2];
+  data [label="Tenant Data Plane\nRLS · Object IAM · Vector Filter · Cache Key · Memory/Trace AuthZ", fillcolor="#E8F6F7", color="#07809B", width=6.2];
+  audit [label="Security Decision Ledger\nAllow/Deny · Approval · Credential · Execution · Revocation", fillcolor="#F2F5F8", width=6.2];
+
+  user -> idp -> tsc -> pep -> pdp;
+  pdp -> approval;
+  approval -> secret;
+  pdp -> secret [style=dashed];
+  secret -> exec -> data -> audit;
+  pdp -> audit [style=dashed, constraint=false];
+  approval -> audit [style=dashed, constraint=false];
+}

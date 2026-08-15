@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RoutingDecision",
+  "type": "object",
+  "required": ["decision_id", "task_id", "state_revision", "policy_version", "candidates", "selected_actions", "reason_codes"],
+  "properties": {
+    "decision_id": {"type": "string"},
+    "task_id": {"type": "string"},
+    "state_revision": {"type": "integer", "minimum": 0},
+    "policy_version": {"type": "string"},
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["action_id", "action_type"],
+        "properties": {
+          "action_id": {"type": "string"},
+          "action_type": {"type": "string"},
+          "target": {"type": "string"},
+          "utility": {"$ref": "utility-score.schema.json"},
+          "filtered_reason": {"type": "string"},
+          "deferred_reason": {"type": "string"},
+          "independence_group": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "selected_actions": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "budget_reservation": {"type": "object"},
+    "reason_codes": {"type": "array", "items": {"type": "string"}},
+    "created_at": {"type": "string", "format": "date-time"},
+    "decision_hash": {"type": "string"}
+  },
+  "additionalProperties": false
+}

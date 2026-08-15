@@ -1,0 +1,24 @@
+digraph AgentOSV13 {
+  graph [rankdir=TB, bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.44", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=13, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.4, margin="0.20,0.13"];
+  edge [color="#6F8298", penwidth=1.5, arrowsize=0.75];
+
+  entry [label="交互与触发\nWeb · CLI/SDK · IDE · Git · Schedule · Event", fillcolor="#17324D", fontcolor="white", color="#17324D", width=7.4];
+  identity [label="Identity & Tenant Layer\n认证 · TenantSecurityContext · Workload Identity", fillcolor="#E6EEF7", color="#4978A8", width=7.4];
+  security [label="Security & Permission Plane\nPDP/PEP · Data/Provider Policy · Approval Hash · Secret Broker · DLP", fillcolor="#8B2E3B", fontcolor="white", color="#8B2E3B", width=7.4];
+  workflow [label="Durable Workflow Plane\nTemporal：Schedule · Retry · Pause/Resume · Approval Wait · Recovery", fillcolor="#DCEFF3", color="#07809B", width=7.4];
+  intelligence [label="Adaptive Intelligence Plane\nTaskState · Readiness · Gap · Utility · Budget · Stop", fillcolor="#128276", fontcolor="white", color="#128276", width=7.4];
+  routing [label="Conditional Routing\nContext/Memory/SOP | Tool/Model | Capability/Agent | Verification/Human", width=7.4];
+  execute [label="Capability & Execution Plane\n5 Core + 4 Specialist · OpenHands/Sandbox · Tool/API/MCP/Workflow", width=7.4];
+  verify [label="Verification Plane\nBuild/Test/Lint/Type · SAST/SCA/Policy · Tenant Boundary · Reviewer", fillcolor="#FFF2D8", color="#B68420", width=7.4];
+  memory [label="Memory & Knowledge Plane\nArtifact · Evidence · Memory Fabric · SOP Registry · Capability Registry", fillcolor="#E8F6F7", color="#07809B", width=7.4];
+  delivery [label="Grounded Delivery\nResponsePlan → Locked Blocks → Persona/Serious Mode → User/Systems", fillcolor="#FFF9EC", color="#B68420", width=7.4];
+  governance [label="Cross-cutting Governance\nAudit · Flight Recorder · Evals · Cost/Quota · Retention · Red Team", fillcolor="#F2F5F8", color="#9FB2C7", width=7.4];
+
+  entry -> identity -> security -> workflow -> intelligence -> routing -> execute -> verify -> memory -> delivery;
+  memory -> intelligence [label=" state / evidence / memory / gap ", style=dashed, constraint=false, fontname="Noto Sans CJK SC", fontsize=10];
+  security -> routing [style=dashed, constraint=false];
+  verify -> intelligence [style=dashed, constraint=false];
+  memory -> governance [style=dashed];
+  delivery -> governance [style=dashed];
+}

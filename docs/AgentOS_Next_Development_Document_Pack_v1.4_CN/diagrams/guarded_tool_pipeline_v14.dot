@@ -1,0 +1,17 @@
+digraph T {
+  rankdir=TB; graph [bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.46", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.19,0.12"];
+  edge [color="#6F8298", penwidth=1.45, arrowsize=0.72, fontname="Noto Sans CJK SC", fontsize=10];
+  call [label="1. Log Tool Intent\ncanonical ActionEnvelope before execution", fillcolor="#17324D", fontcolor="white", color="#17324D", width=6.9];
+  pre [label="2. Pre-policy / schema / resource resolution", width=6.9];
+  approval [label="3. One-shot Approval\nfail closed + action hash", fillcolor="#FFF2D8", color="#B68420", width=6.9];
+  guard [label="4. Monotonic Guards\ndeny or abstain; later stage cannot re-allow", fillcolor="#F8E7EA", color="#8B2E3B", width=6.9];
+  lease [label="5. Capability Lease + JIT Secret + Sandbox/Egress", width=6.9];
+  exec [label="6. Around-dispatch\ntimeout · retry only if safe · metrics · idempotency", fillcolor="#E8F6F7", color="#0E7490", width=6.9];
+  post [label="7. Post-policy / DLP / verification / content finalizer", width=6.9];
+  final [label="8. Frozen Authoritative Outcome\nToolResult + Artifact + Effect/Compensation entry", fillcolor="#DFF3EC", color="#0F766E", width=6.9];
+  call -> pre -> approval -> guard -> lease -> exec -> post -> final;
+  pre -> final [style=dashed, label="deny/error"];
+  approval -> final [style=dashed, label="reject/unavailable"];
+  guard -> final [style=dashed, label="deny"];
+}

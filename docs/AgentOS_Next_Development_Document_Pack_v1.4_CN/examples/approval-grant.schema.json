@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentos.local/schemas/approval-grant.schema.json",
+  "title": "ApprovalGrant",
+  "type": "object",
+  "required": ["approval_id", "approved_hash", "approved_by", "expires_at", "max_execution_count", "policy_version"],
+  "properties": {
+    "approval_id": {"type": "string"},
+    "approved_hash": {"type": "string", "pattern": "^sha256:"},
+    "approved_by": {"type": "string"},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "max_execution_count": {"type": "integer", "minimum": 1},
+    "policy_version": {"type": "string"},
+    "status": {"enum": ["active", "used", "expired", "revoked"]}
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FailureSignal",
+  "type": "object",
+  "required": [
+    "failure_id",
+    "failure_type",
+    "stage",
+    "source",
+    "retryable",
+    "attempt_count",
+    "recommended_route"
+  ],
+  "properties": {
+    "failure_id": {
+      "type": "string"
+    },
+    "failure_type": {
+      "type": "string"
+    },
+    "stage": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "retryable": {
+      "type": "boolean"
+    },
+    "permission_related": {
+      "type": "boolean"
+    },
+    "side_effect_state": {
+      "type": "string"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attempt_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "recommended_route": {
+      "type": "string"
+    },
+    "user_visible_summary": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

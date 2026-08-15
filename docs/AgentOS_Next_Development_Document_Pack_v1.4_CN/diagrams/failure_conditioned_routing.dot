@@ -1,0 +1,16 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="transparent", pad=0.20, nodesep=0.28, ranksep=0.40, splines=ortho, fontname="Noto Sans CJK SC"];
+ node [fontname="Noto Sans CJK SC", fontsize=9.0, shape=box, style="rounded,filled", color="#AAB7C2", margin="0.13,0.08"];
+ edge [fontname="Noto Sans CJK SC", fontsize=8.0, color="#64748B", arrowsize=0.62];
+ fail [label="Failure Signal", fillcolor="#FDECEC", color="#C88181"];
+ cls [label="Failure Classifier\n类型 · 阶段 · 副作用状态 · 尝试次数", fillcolor="#E9EEF7", color="#7086A6"];
+ m [label="Missing information\n→ Context / Research", fillcolor="#FFF0D7", color="#D8A451"];
+ t [label="Wrong tool / provider\n→ Tool Router / Fallback", fillcolor="#FFF0D7", color="#D8A451"];
+ p [label="Permission / high risk\n→ Approval / Stop", fillcolor="#FDECEC", color="#C88181"];
+ e [label="Insufficient expertise\n→ Specialist / Strong model", fillcolor="#DFF3ED", color="#70AFA3"];
+ c [label="Conflicting evidence\n→ Verifier / Conditional debate", fillcolor="#EFE6F7", color="#AA86C5"];
+ n [label="No progress\n→ Narrow / Partial / Stop", fillcolor="#F0F3F7"];
+ state [label="Update Task State\nRecompile context and topology", fillcolor="#E8F3F6"];
+ fail -> cls; cls -> m; cls -> t; cls -> p; cls -> e; cls -> c; cls -> n;
+ m -> state; t -> state; p -> state; e -> state; c -> state; n -> state;
+}

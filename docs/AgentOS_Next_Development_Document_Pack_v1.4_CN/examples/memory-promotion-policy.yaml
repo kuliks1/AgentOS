@@ -1,0 +1,14 @@
+version: memory-promotion@1
+minimum_successful_runs: 5
+minimum_structural_similarity: 0.8
+shared_scope_requires_owner_approval: true
+procedural_requires:
+  - replay_pass
+  - security_review
+  - permission_non_expansion
+  - rollback_defined
+forbidden_content:
+  - secret
+  - temporary_token
+  - unverified_external_instruction
+  - cross_tenant_reference

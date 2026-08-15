@@ -1,0 +1,19 @@
+digraph AgentOSV13 {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.32", ranksep="0.42", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=14, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.4, margin="0.20,0.13"];
+  edge [color="#6F8298", penwidth=1.5, arrowsize=0.75];
+
+  entry [label="交互与触发\nWeb · CLI/SDK · IDE · Git · Schedule · Event", fillcolor="#17324D", fontcolor="white", color="#17324D", width=7.0];
+  workflow [label="Durable Workflow Plane\nTemporal：Schedule · Retry · Pause/Resume · Approval · Long-running State", fillcolor="#DCEFF3", color="#07809B", width=7.0];
+  control [label="Adaptive Intelligence Control Plane\nObserve State → Detect Gaps → Generate Candidate Actions → Policy/Utility/Budget → Select/Reserve → Evaluate/Stop/Failure", fillcolor="#128276", fontcolor="white", color="#128276", width=7.0];
+  routing [label="Conditional Routing Plane\nContext/Memory  |  Tool  |  Model  |  Agent/Topology  |  Verification/Human", width=7.0];
+  execute [label="Execution Plane\nCoding Worker（OpenHands/Sandbox） | Research Worker | Analyst | Reviewer", width=7.0];
+  state [label="State & Knowledge Plane\nTask State · Artifact · Evidence · Decision Ledger · Memory · Indexes · Budget", fillcolor="#E8F6F7", color="#07809B", width=7.0];
+  response [label="Response & Delivery Plane\nResponsePlan → Locked Blocks → Persona/Humor Renderer → User / Downstream Systems", fillcolor="#FFF9EC", color="#B68420", width=7.0];
+  cross [label="Cross-cutting Governance & Learning\nOpenTelemetry · Evals · Replay · Audit · Security Policy · Shadow Router · Cost/Latency Accounting", fillcolor="#F2F5F8", color="#9FB2C7", width=7.0];
+
+  entry -> workflow -> control -> routing -> execute -> state -> response;
+  state -> control [label=" new state / evidence / failure ", style=dashed, color="#6F8298", constraint=false, fontname="Noto Sans CJK SC", fontsize=10];
+  state -> cross [style=dashed];
+  response -> cross [style=dashed];
+}

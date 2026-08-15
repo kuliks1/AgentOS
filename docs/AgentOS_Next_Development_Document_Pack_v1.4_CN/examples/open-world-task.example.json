@@ -1,0 +1,29 @@
+{
+  "goal": "评估新芯片并形成采购建议",
+  "acceptance": [
+    "benchmark reproducible",
+    "comparison cites sources",
+    "recommendation exposes assumptions"
+  ],
+  "required_capabilities": [
+    "document.research",
+    "benchmark.execute",
+    "statistics.compare",
+    "code.prototype",
+    "decision.recommend"
+  ],
+  "required_resources": [
+    "benchmark_data",
+    "paper_sources",
+    "runtime_environment",
+    "price_data"
+  ],
+  "outputs": [
+    "benchmark_artifact",
+    "comparison_report",
+    "recommendation_memo"
+  ],
+  "risk": {"financial_decision": "medium"},
+  "unknowns": ["price_data_access"],
+  "novelty": "composable"
+}

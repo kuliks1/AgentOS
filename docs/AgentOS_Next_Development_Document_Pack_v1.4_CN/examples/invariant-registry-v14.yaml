@@ -1,0 +1,21 @@
+invariants:
+  - id: model-visible-is-logged
+    owner: execution-journal
+    severity: critical
+    checkpoints: [pre_step, replay, release]
+    failure_action: block
+  - id: tenant-context-present
+    owner: trusted-kernel
+    severity: critical
+    checkpoints: [start, pre_tool, post_tool]
+    failure_action: block
+  - id: tool-outcome-immutable
+    owner: tool-gateway
+    severity: error
+    checkpoints: [post_tool, replay]
+    failure_action: quarantine
+  - id: provider-disposal-quiescent
+    owner: composable-runtime
+    severity: error
+    checkpoints: [stop, release]
+    failure_action: rollback

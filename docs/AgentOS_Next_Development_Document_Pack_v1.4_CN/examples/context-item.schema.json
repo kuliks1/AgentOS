@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContextItem",
+  "type": "object",
+  "required": ["ref", "content_type", "reason_codes", "utility", "provenance"],
+  "properties": {
+    "ref": {"type": "string"},
+    "content_type": {"type": "string"},
+    "reason_codes": {"type": "array", "items": {"type": "string"}},
+    "utility": {"$ref": "utility-score.schema.json"},
+    "provenance": {
+      "type": "object",
+      "required": ["content_hash"],
+      "properties": {
+        "content_hash": {"type": "string"},
+        "version": {"type": "string"},
+        "source": {"type": "string"},
+        "published_at": {"type": "string"},
+        "observed_at": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "permissions": {"type": "array", "items": {"type": "string"}},
+    "token_count": {"type": "integer", "minimum": 0},
+    "depth": {"enum": ["metadata", "summary", "section", "chunk", "span", "full"]}
+  },
+  "additionalProperties": false
+}

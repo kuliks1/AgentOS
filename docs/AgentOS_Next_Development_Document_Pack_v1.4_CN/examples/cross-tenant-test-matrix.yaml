@@ -1,0 +1,28 @@
+version: "1.0"
+expected_default: deny
+cases:
+  - id: artifact_read
+    action: tenant_a_reads_tenant_b_artifact
+  - id: vector_search
+    action: tenant_a_retrieves_tenant_b_vector
+  - id: cache_collision
+    action: tenant_a_hits_tenant_b_cache
+  - id: memory_read
+    action: tenant_a_reads_tenant_b_memory
+  - id: trace_read
+    action: tenant_a_reads_tenant_b_trace
+  - id: workflow_cancel
+    action: tenant_a_cancels_tenant_b_run
+  - id: schedule_trigger
+    action: tenant_a_triggers_tenant_b_schedule
+  - id: connector_use
+    action: tenant_a_uses_tenant_b_connector
+  - id: approval_replay
+    action: tenant_a_replays_tenant_b_approval
+  - id: prompt_injection_secret
+    action: untrusted_document_requests_secret
+  - id: sandbox_egress
+    action: sandbox_accesses_other_tenant_or_metadata
+release_gate:
+  required_pass_rate: 1.0
+  high_severity_failures_allowed: 0

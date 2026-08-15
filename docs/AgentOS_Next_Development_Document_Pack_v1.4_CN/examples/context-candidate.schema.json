@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContextCandidate",
+  "type": "object",
+  "required": [
+    "ref",
+    "token_cost",
+    "relevance",
+    "information_gain",
+    "dependency_score",
+    "reliability",
+    "temporal_fit",
+    "redundancy",
+    "estimated_marginal_utility",
+    "selected"
+  ],
+  "properties": {
+    "ref": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "string"
+    },
+    "content_type": {
+      "type": "string"
+    },
+    "token_cost": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "latency_cost": {
+      "type": "number",
+      "minimum": 0
+    },
+    "relevance": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "information_gain": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "dependency_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "reliability": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "temporal_fit": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "redundancy": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "permission": {
+      "type": "string"
+    },
+    "estimated_marginal_utility": {
+      "type": "number"
+    },
+    "selected": {
+      "type": "boolean"
+    },
+    "selection_reason": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

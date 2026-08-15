@@ -1,0 +1,18 @@
+pipeline:
+  - log_intent
+  - canonicalize_action
+  - schema_and_resource_resolution
+  - pre_policy
+  - one_shot_approval_if_required
+  - monotonic_guards
+  - issue_capability_lease
+  - sandbox_and_egress
+  - around_dispatch
+  - post_policy_and_dlp
+  - finalize_immutable_result
+rules:
+  deny_is_final: true
+  approval_fail_closed: true
+  action_hash_required: true
+  secret_values_visible_to_agent: false
+  result_event_required: true

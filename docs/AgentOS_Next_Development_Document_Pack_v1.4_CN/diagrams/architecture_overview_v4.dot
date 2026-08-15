@@ -1,0 +1,43 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad=0.12, nodesep=0.26, ranksep=0.32, fontname="Noto Sans CJK SC", splines=ortho];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#52606D", fontname="Noto Sans CJK SC", fontsize=13, margin="0.13,0.09"];
+  edge [color="#7B8794", arrowsize=0.65, penwidth=1.1];
+
+  user [label="用户 / IDE / API / Schedule", fillcolor="#E8F1FF"];
+  identity [label="可信身份 + TenantSecurityContext", fillcolor="#FFF3D6"];
+  security [label="Security Plane\nPDP/PEP · Risk · DLP · Secret · Approval", fillcolor="#FFE8E8"];
+  state [label="TaskContract · Readiness · TaskState · Gap"];
+  router [label="Adaptive Intelligence Kernel\nContext · Tool · Model · Agent · Verify · Human · Stop", fillcolor="#E8F8F0"];
+
+  capability [label="Capability + SOP Registry\nProvider · Preconditions · Health", fillcolor="#EFE8FF"];
+  memory [label="Memory Fabric\nWorking · Episodic · Semantic · Preference · Procedural", fillcolor="#F5EDFF"];
+
+  orchestration [label="Temporal + LangGraph / Deep Agents"];
+  execution [label="Execution\nCore Agents · Specialists · Tool Workers"];
+  verification [label="Verification\nTests · SAST · Policy Gates · Reviewer", fillcolor="#E8F8F0"];
+
+  gateway [label="Model / Tool Gateway\nLiteLLM · MCP · Credential Injection"];
+  data [label="Tenant-aware Data Plane\nRLS · Object · Vector · Cache · Trace", fillcolor="#FFF3D6"];
+  persona [label="ResponsePlan · Serious Mode · Persona"];
+  governance [label="Flight Recorder · Evals · Red Team · Compute Ledger", fillcolor="#EEF2F7"];
+
+  user -> identity -> security -> state -> router;
+  router -> capability;
+  router -> memory;
+  capability -> orchestration;
+  memory -> orchestration;
+  router -> orchestration;
+  orchestration -> execution -> verification;
+  execution -> gateway;
+  execution -> data;
+  verification -> router [label=" state delta", fontsize=10];
+  verification -> persona -> user;
+  security -> gateway [style=dashed];
+  security -> data [style=dashed];
+  security -> execution [style=dashed];
+  governance -> security [style=dashed];
+  governance -> router [style=dashed];
+
+  {rank=same; capability; memory}
+  {rank=same; gateway; data}
+}

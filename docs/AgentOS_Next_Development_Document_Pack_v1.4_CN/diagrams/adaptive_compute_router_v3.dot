@@ -1,0 +1,20 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.30", ranksep="0.34", fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=10, color="#9AAABD", fillcolor="#F7FAFC", fontcolor="#17324D", margin="0.16,0.08"];
+  edge [fontname="Noto Sans CJK SC", fontsize=8, color="#6B7C8F", arrowsize=0.7];
+  observe [label="1. Observe State\n目标 · 验收 · 证据 · 失败 · 风险 · 预算", fillcolor="#17324D", fontcolor="white", color="#17324D"];
+  gap [label="2. Estimate Missing Dependencies\n为了完成下一步，还缺什么？"];
+  cand [label="3. Generate Candidate Actions\nContext · Tool · Model · Agent · Verify · Human · Stop"];
+  policy [label="4. Policy Gate\n权限 · 数据 · 风险 · 拓扑 · 硬预算"];
+  utility [label="5. Estimate Marginal Utility\n质量 / 信息 / 依赖 / 风险降低\n减去成本 / 时延 / Context / 动作风险", fillcolor="#0F766E", fontcolor="white", color="#0F766E"];
+  select [label="6. Select Action Set\n检查并行独立性 · 原子预留预算"];
+  execute [label="7. Bounded Execute\nWorker / Tool / Model / Human Gate"];
+  update [label="8. Update State\nArtifact · Evidence · Failure · Acceptance"];
+  eval [label="9. Evaluate\n验收满足？证据充分？额外动作还值得吗？"];
+  finish [label="STOP / DELIVER", fillcolor="#DDEEF2", color="#0E7490"];
+  reroute [label="RE-ROUTE\n创建新 State Revision", fillcolor="#F5F1E8", color="#B38A3B"];
+  observe -> gap -> cand -> policy -> utility -> select -> execute -> update -> eval;
+  eval -> finish [label="enough"];
+  eval -> reroute [label="not enough"];
+  reroute -> observe [style=dashed];
+}

@@ -1,0 +1,41 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.3", ranksep="0.42", fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=9.5, color="#9AAABD", fillcolor="#F7FAFC", fontcolor="#17324D", margin="0.13,0.08"];
+  edge [fontname="Noto Sans CJK SC", fontsize=8, color="#6B7C8F", arrowsize=0.7];
+
+  router [label="Agent / Topology Router\nGraph = f(Task, State, Evidence, Failure, Budget)", fillcolor="#0F766E", fontcolor="white", color="#0F766E"];
+
+  subgraph cluster_simple {
+    label="简单任务：Single-first"; fontname="Noto Sans CJK SC"; color="#B7C3CF"; style="rounded";
+    s1 [label="Worker"];
+    s2 [label="Evaluator"];
+    s3 [label="Answer"];
+    s1 -> s2 -> s3;
+  }
+
+  subgraph cluster_research {
+    label="广度研究：独立分支并行"; fontname="Noto Sans CJK SC"; color="#B7C3CF"; style="rounded";
+    r0 [label="Lead Researcher"];
+    r1 [label="Company A"];
+    r2 [label="Company B"];
+    r3 [label="Company C"];
+    r4 [label="Evidence Join"];
+    r5 [label="Analyst / Reviewer"];
+    r0 -> r1; r0 -> r2; r0 -> r3;
+    r1 -> r4; r2 -> r4; r3 -> r4; r4 -> r5;
+  }
+
+  subgraph cluster_code {
+    label="Coding：高依赖顺序 + 有界修订"; fontname="Noto Sans CJK SC"; color="#B7C3CF"; style="rounded";
+    c1 [label="Repo Scout"];
+    c2 [label="Coder"];
+    c3 [label="Tests"];
+    c4 [label="Reviewer"];
+    c1 -> c2 -> c3 -> c4;
+    c3 -> c2 [label="failed", style=dashed];
+  }
+
+  router -> s1;
+  router -> r0;
+  router -> c1;
+}

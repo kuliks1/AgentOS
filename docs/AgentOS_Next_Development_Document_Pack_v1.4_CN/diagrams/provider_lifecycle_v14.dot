@@ -1,0 +1,16 @@
+digraph P {
+  rankdir=TB; graph [bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.46", splines=ortho];
+  node [shape=box, style="rounded,filled", fontname="Noto Sans CJK SC", fontsize=12, color="#9FB2C7", fillcolor="#F7FAFC", fontcolor="#17324D", penwidth=1.3, margin="0.19,0.12"];
+  edge [color="#6F8298", penwidth=1.45, arrowsize=0.72, fontname="Noto Sans CJK SC", fontsize=10];
+  reg [label="REGISTERED"];
+  start [label="STARTING\nprepare + effects"];
+  active [label="ACTIVE\nProviderInstanceId pinned", fillcolor="#DFF3EC", color="#0F766E"];
+  drain [label="DRAINING\nno new consumers; committed view retained", fillcolor="#FFF2D8", color="#B68420"];
+  stop [label="STOPPING\nchild-first teardown + inverse/compensation"];
+  stopped [label="STOPPED", fillcolor="#F2F5F8"];
+  failed [label="FAILED / QUARANTINED", fillcolor="#F8E7EA", color="#8B2E3B"];
+  reg -> start -> active -> drain -> stop -> stopped;
+  start -> failed; active -> failed; stop -> failed;
+  active -> drain [label="replace / revoke / dependency lost"];
+  drain -> active [style=dashed, label="cancel replacement before commit"];
+}

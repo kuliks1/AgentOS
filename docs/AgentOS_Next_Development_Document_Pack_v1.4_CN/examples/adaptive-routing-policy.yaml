@@ -1,0 +1,28 @@
+version: 1
+name: routing-baseline-v0
+mode: rules_plus_scores
+objective:
+  quality_gain_weight: 1.0
+  cost_weight: 0.20
+  latency_weight: 0.15
+  risk_weight: 1.20
+hard_gates:
+  deny_permission_bypass: true
+  require_human_for: [destructive, privileged, irreversible]
+  max_agents: 5
+  max_topology_changes: 4
+  max_debate_rounds: 2
+  max_no_progress_cycles: 2
+multi_agent_fit:
+  min_parallelizability: 0.70
+  min_context_isolation_gain: 0.45
+  min_specialist_gain: 0.40
+  max_coordination_tax: 0.35
+model_escalation:
+  start_with_lowest_capable_tier: true
+  escalate_on: [low_confidence, verifier_block, capability_mismatch]
+stop:
+  acceptance_satisfied: true
+  min_expected_marginal_gain: 0.08
+  stop_on_budget_exhaustion: true
+  allow_partial_delivery: true

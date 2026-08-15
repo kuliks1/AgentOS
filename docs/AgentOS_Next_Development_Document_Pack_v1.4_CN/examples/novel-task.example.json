@@ -1,0 +1,25 @@
+{
+  "goal": "分析芯片 benchmark、实现模拟程序、对比论文并形成采购建议",
+  "required_capabilities": [
+    "document.research",
+    "benchmark.execute",
+    "coding.python",
+    "statistics.compare",
+    "decision.recommend"
+  ],
+  "outputs": [
+    "benchmark_report",
+    "simulation_code",
+    "evidence_matrix",
+    "recommendation"
+  ],
+  "risk": {
+    "financial_decision": "medium"
+  },
+  "readiness": {
+    "status": "READY_WITH_GAPS",
+    "optional_gaps": [
+      "vendor_price_current"
+    ]
+  }
+}

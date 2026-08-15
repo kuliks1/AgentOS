@@ -1,0 +1,29 @@
+id: sop.ai.daily-intelligence
+version: 1.0.0
+status: candidate
+owner: research-platform
+triggers: [schedule.daily, task.ai_intelligence]
+inputs:
+  topic: string
+  sources: list
+preconditions:
+  - sources_accessible
+  - publishing_channel_authorized
+steps:
+  - id: discover
+    capability: research.discover
+  - id: deduplicate
+    capability: evidence.deduplicate
+    depends_on: [discover]
+  - id: analyze
+    capability: analysis.trend
+    depends_on: [deduplicate]
+  - id: verify
+    capability: evidence.verify
+    depends_on: [analyze]
+  - id: publish
+    capability: report.publish
+    depends_on: [verify]
+permissions: [web.read, artifact.write, channel.publish]
+verification: [source_coverage, citation_check, duplicate_check]
+rollback: [retract_message, revoke_artifact_link]

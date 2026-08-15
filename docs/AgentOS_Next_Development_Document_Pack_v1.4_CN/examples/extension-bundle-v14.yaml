@@ -1,0 +1,14 @@
+bundle_id: plugin://example/report-chart
+version: 1.0.0
+publisher: org://example
+capabilities: [report.chart.render]
+requested_permissions: [artifact.read, artifact.write]
+sbom_ref: artifact://sbom/sha256:example
+provenance_ref: artifact://provenance/sha256:example
+signature: sigstore://example
+canary_policy:
+  tenant_allowlist: [ten_dev]
+  traffic_percent: 5
+rollback:
+  previous_version: 0.9.3
+  max_error_rate: 0.01

@@ -1,0 +1,15 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.18, nodesep=0.18, ranksep=0.25, splines=ortho, fontname="Noto Sans CJK SC"];
+  node [fontname="Noto Sans CJK SC", fontsize=10, shape=box, style="rounded,filled", color="#AAB7C2", penwidth=1.1, margin="0.20,0.12", width=6.2];
+  edge [color="#6B7C8A", arrowsize=0.65, penwidth=1.1];
+  ui [label="交互层\nWeb / Chat · CLI / SDK / Git · IDE via ACP · Schedule / Event", fillcolor="#E8F3F6"];
+  control [label="控制面\nTask / Run / Event · Agent/Skill/Workflow Catalog · Policy/Budget/Approval · Persona/Evals", fillcolor="#E9EEF7"];
+  brain [label="智能控制层\nIntent Compiler · Risk & Complexity · Minimum Team Composer · Plan DAG · Decision Ledger · Confidence Controller", fillcolor="#DFF3ED", color="#70AFA3"];
+  orch [label="编排与上下文\nTemporal Durable Workflow · LangGraph / Deep Agents · Context Compiler · Content Composer", fillcolor="#DFF3ED", color="#70AFA3"];
+  exec [label="执行层\nOpenHands Coder + Sandbox · Researcher · Analyst · Reviewer / Verifier", fillcolor="#FFF0D7", color="#D8A451"];
+  voice [label="人格体验层\nSituation Classifier · Persona Resolver · Humor Budget · Style Renderer · Humor Critic · Serious Mode", fillcolor="#EFE6F7", color="#AA86C5"];
+  io [label="模型、工具、数据与治理\nLiteLLM · MCP Tool Gateway · PostgreSQL · Object Store · pgvector/代码/Evidence 索引 · OpenTelemetry", fillcolor="#F0F3F7"];
+  ui -> control -> brain -> orch -> exec -> voice -> io;
+  exec -> io [style=dashed];
+  orch -> io [style=dashed];
+}

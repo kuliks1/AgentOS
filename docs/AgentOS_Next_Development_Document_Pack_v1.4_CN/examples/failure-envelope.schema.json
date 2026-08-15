@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FailureEnvelope",
+  "type": "object",
+  "required": ["failure_id", "stage", "category", "source", "retryable", "state_changed", "impact", "recommended_actions"],
+  "properties": {
+    "failure_id": {"type": "string"},
+    "stage": {"type": "string"},
+    "category": {
+      "enum": [
+        "transient_provider",
+        "malformed_output",
+        "missing_information",
+        "wrong_tool",
+        "permission_denied",
+        "quota_or_budget",
+        "insufficient_capability",
+        "conflicting_evidence",
+        "unsafe_action",
+        "deterministic_check_failed",
+        "state_conflict",
+        "unknown"
+      ]
+    },
+    "source": {"type": "string"},
+    "retryable": {"type": "boolean"},
+    "state_changed": {"type": "boolean"},
+    "impact": {"type": "array", "items": {"type": "string"}},
+    "evidence_refs": {"type": "array", "items": {"type": "string"}},
+    "recommended_actions": {"type": "array", "items": {"type": "string"}},
+    "details_ref": {"type": "string"},
+    "occurred_at": {"type": "string", "format": "date-time"}
+  },
+  "additionalProperties": false
+}

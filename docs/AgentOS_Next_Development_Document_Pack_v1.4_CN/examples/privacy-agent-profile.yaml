@@ -1,0 +1,15 @@
+id: privacy-compliance-specialist
+version: "1.0"
+role: specialist
+capabilities:
+  - privacy.data_classification
+  - privacy.retention_review
+  - privacy.residency_review
+allowed_tools:
+  - artifact.metadata.read
+  - policy.read
+forbidden:
+  - policy.write
+  - data.export
+  - permission.grant
+output_schema: specialist-finding

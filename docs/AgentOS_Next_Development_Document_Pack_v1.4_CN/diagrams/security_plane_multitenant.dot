@@ -1,0 +1,18 @@
+digraph G {
+  graph [rankdir=LR, bgcolor="white", pad=0.2, nodesep=0.35, ranksep=0.5, fontname="Noto Sans CJK SC"];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#52606D", fontname="Noto Sans CJK SC", fontsize=10];
+  edge [color="#7B8794", arrowsize=0.7];
+  auth [label="User / Workload Identity", fillcolor="#E8F1FF"];
+  tsc [label="TenantSecurityContext\n不可由 Prompt 覆盖", fillcolor="#FFF3D6"];
+  pdp [label="PDP\nPolicy Decision", fillcolor="#FFE8E8"];
+  pep [label="PEP\nAPI · Tool · Model · Data · Workflow · Sandbox", fillcolor="#FFE8E8"];
+  appr [label="Action-bound Approval\nCanonical Hash"];
+  secret [label="Secret Broker\n短期 Capability Token"];
+  targets [label="Repo · DB · Object · Vector · Cache · Memory · Trace · Provider", fillcolor="#E8F8F0"];
+  audit [label="Security Flight Recorder"];
+  auth -> tsc -> pdp -> pep;
+  pep -> appr [label=" if required", fontsize=9];
+  appr -> secret; pep -> secret [label=" low risk", fontsize=9];
+  secret -> targets;
+  pdp -> audit; pep -> audit; appr -> audit; secret -> audit;
+}

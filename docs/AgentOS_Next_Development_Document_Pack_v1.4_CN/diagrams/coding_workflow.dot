@@ -1,0 +1,29 @@
+
+    digraph G {
+      graph [rankdir=TB, bgcolor="transparent", pad=0.2, nodesep=0.28, ranksep=0.34, splines=ortho, fontname="Noto Sans CJK SC" fontsize=11 color="#6B7C8A" penwidth=1.2];
+      node [fontname="Noto Sans CJK SC" fontsize=10 shape=box style="rounded,filled" color="#AAB7C2" penwidth=1.1 margin="0.14,0.09"]; edge [fontname="Noto Sans CJK SC" fontsize=9 color="#6B7C8A" arrowsize=0.7 penwidth=1.1];
+      a [label="需求接入
+验收标准 + 风险级别", fillcolor="#E8F3F6"];
+      b [label="Repo Prepare
+克隆、分支、依赖缓存、索引", fillcolor="#E9EEF7"];
+      c [label="Planner
+生成可执行步骤与修改边界", fillcolor="#DFF3ED", color="#70AFA3"];
+      d [label="OpenHands Coder
+Sandbox 中读写、运行命令", fillcolor="#FFF0D7", color="#D8A451"];
+      e [label="Deterministic Checks
+编译、测试、Lint、SAST", fillcolor="#F0F3F7"];
+      f [label="Reviewer Agent
+Diff、架构、测试覆盖、风险", fillcolor="#FDECEC", color="#C88181"];
+      g [label="Bounded Fix Loop
+最多 1-2 次，失败则升级人工", fillcolor="#FFF8E8", color="#D8A451"];
+      h [label="Approval
+Commit / PR / Merge", fillcolor="#FDECEC", color="#C88181"];
+      i [label="Artifacts
+Patch、测试报告、风险、回滚说明", fillcolor="#E8F3F6"];
+      a -> b -> c -> d -> e -> f;
+      f -> h [label="通过"];
+      f -> g [label="需修订", color="#B42318", fontcolor="#B42318"];
+      g -> d;
+      h -> i;
+    }
+    

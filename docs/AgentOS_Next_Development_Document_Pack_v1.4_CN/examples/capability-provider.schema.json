@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CapabilityProviderDescriptor",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider_id",
+    "capability_id",
+    "provider_version",
+    "features",
+    "scope",
+    "lifecycle"
+  ],
+  "properties": {
+    "provider_id": {
+      "type": "string"
+    },
+    "capability_id": {
+      "type": "string"
+    },
+    "provider_version": {
+      "type": "string"
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "data_classes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cost_profile": {
+      "type": "object"
+    },
+    "health": {
+      "type": "string"
+    },
+    "lifecycle": {
+      "type": "object"
+    },
+    "policy_manifest_ref": {
+      "type": "string"
+    },
+    "conformance_suite": {
+      "type": "string"
+    }
+  }
+}

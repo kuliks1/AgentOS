@@ -1,0 +1,21 @@
+version: "1.0"
+default_status: candidate
+rules:
+  explicit_user:
+    allowed_scopes: [user, project]
+    require_confirmation_for: [project, tenant]
+  verified_artifact:
+    allowed_scopes: [project]
+    min_confidence: 0.9
+  run_pattern:
+    allowed_types: [episodic, procedural]
+    min_similar_successful_runs: 5
+    require_replay: true
+    require_owner_approval_for_procedural: true
+  imported:
+    require_review: true
+security:
+  reject_untrusted_instruction_as_memory: true
+  secret_detection: block
+  policy_mutation: forbidden
+  permission_mutation: forbidden

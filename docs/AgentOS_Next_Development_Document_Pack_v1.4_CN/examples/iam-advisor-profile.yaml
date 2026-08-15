@@ -1,0 +1,15 @@
+id: iam-advisor
+version: "1.0"
+role: specialist
+capabilities:
+  - iam.least_privilege_analysis
+  - iam.permission_diff
+  - iam.escalation_path_review
+allowed_tools:
+  - policy.read
+  - approval.read
+forbidden:
+  - permission.grant
+  - policy.write
+  - secret.read
+output_schema: specialist-finding

@@ -1,0 +1,70 @@
+version: 1.2.0
+mode: balanced
+hard_limits:
+  max_steps: 30
+  max_agents: 6
+  max_parallel_width: 4
+  max_delegation_depth: 2
+  max_revision_loops: 2
+  max_context_tokens_total: 100000
+  prevent_same_action_without_state_change: true
+policy_gates:
+  destructive_action_requires_approval: true
+  privileged_action_requires_approval: true
+  production_write_requires_approval: true
+  cross_tenant_access: deny
+candidate_actions:
+  - stop_success
+  - stop_failed
+  - answer
+  - retrieve_memory
+  - retrieve_context
+  - read_artifact
+  - call_tool
+  - run_deterministic_check
+  - call_small_model
+  - call_strong_model
+  - activate_agent
+  - fan_out_agents
+  - verify
+  - conditional_debate
+  - ask_user
+  - request_approval
+  - retry_with_change
+  - compensate
+utility_weights:
+  default:
+    quality_gain: 0.25
+    information_gain: 0.20
+    dependency_coverage: 0.25
+    risk_reduction: 0.10
+    evidence_gain: 0.10
+    historical_success: 0.10
+    cost: -0.05
+    latency: -0.03
+    context_load: -0.02
+    action_risk: -0.05
+  coding:
+    dependency_coverage: 0.30
+    deterministic_verifiability: 0.15
+    parallelism_penalty: -0.08
+  research:
+    information_gain: 0.28
+    source_reliability: 0.15
+    diversity: 0.08
+thresholds:
+  stop_marginal_utility: 0.12
+  fan_out_independence: 0.72
+  verifier_uncertainty: 0.45
+  debate_disagreement: 0.55
+  strong_model_escalation: 0.60
+failure_routes:
+  transient_provider: retry_or_fallback
+  malformed_output: schema_repair_or_switch_model
+  missing_information: retrieve_context
+  wrong_tool: reroute_tool
+  permission_denied: request_approval_or_partial
+  insufficient_capability: activate_specialist_or_strong_model
+  conflicting_evidence: cross_check
+  unsafe_action: request_approval_or_stop
+  budget_exhausted: degrade_or_partial_stop

@@ -1,0 +1,18 @@
+digraph G {
+ graph [rankdir=LR, bgcolor="transparent", pad=0.18, nodesep=0.30, ranksep=0.35, splines=ortho, fontname="Noto Sans CJK SC"];
+ node [fontname="Noto Sans CJK SC", fontsize=9.5, shape=box, style="rounded,filled", color="#AAB7C2", margin="0.14,0.09"];
+ edge [fontname="Noto Sans CJK SC", fontsize=8.5, color="#6B7C8A", arrowsize=0.65];
+ i [label="1 Interpret\nTaskContract", fillcolor="#E8F3F6"];
+ r [label="2 Assess\n风险、复杂度、缺口", fillcolor="#E9EEF7"];
+ t [label="3 Compose\n最小 Agent 团队", fillcolor="#DFF3ED", color="#70AFA3"];
+ p [label="4 Plan\n可验证 DAG", fillcolor="#DFF3ED", color="#70AFA3"];
+ e [label="5 Execute\n隔离上下文并行", fillcolor="#FFF0D7", color="#D8A451"];
+ v [label="6 Verify\n测试、Evidence、Reviewer", fillcolor="#FDECEC", color="#C88181"];
+ c [label="7 Decide\n完成 / 修订 / 升级 / 问人", fillcolor="#E9EEF7"];
+ l [label="8 Learn\nDecision Ledger + Candidate", fillcolor="#F0F3F7"];
+ o [label="9 Render\n事实先行，人格后置", fillcolor="#EFE6F7", color="#AA86C5"];
+ i -> r -> t -> p -> e -> v -> c;
+ c -> p [label="有界修订", color="#B42318", fontcolor="#B42318"];
+ c -> l [label="通过/部分交付"];
+ l -> o;
+}

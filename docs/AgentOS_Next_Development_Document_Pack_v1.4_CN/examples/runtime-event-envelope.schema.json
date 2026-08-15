@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentos.local/schemas/runtime-event-envelope.schema.json",
+  "title": "RuntimeEventEnvelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "seq",
+    "occurred_at",
+    "tenant_id",
+    "run_id",
+    "type",
+    "surface",
+    "version"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "step_id": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "object"
+    },
+    "type": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "surface": {
+      "type": "object",
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "log_only",
+            "append",
+            "replace",
+            "hide"
+          ]
+        },
+        "source_event_seqs": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "replace_range": {
+          "type": "object"
+        }
+      }
+    },
+    "payload": {},
+    "artifact_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "policy_ref": {
+      "type": "string"
+    },
+    "runtime_snapshot_ref": {
+      "type": "string"
+    },
+    "ignorable": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

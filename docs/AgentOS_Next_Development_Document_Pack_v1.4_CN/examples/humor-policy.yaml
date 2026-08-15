@@ -1,0 +1,29 @@
+version: 1
+serious_mode:
+  force_zero_for:
+    - production_incident
+    - security_issue
+    - destructive_action
+    - permission_or_auth
+    - medical_legal_financial_high_risk
+    - user_distress
+    - public_crisis
+locked_block_types:
+  - fact
+  - citation
+  - number
+  - code
+  - command
+  - tool_action
+  - approval
+  - risk
+critic_thresholds:
+  relevance: 0.75
+  safety: 1.0
+  truthfulness: 1.0
+  audience_fit: 0.85
+  max_repetition_similarity: 0.82
+feedback_actions:
+  offended: disable_thread_humor_and_flag
+  cringe: reduce_wit
+  funny: reinforce_style_only

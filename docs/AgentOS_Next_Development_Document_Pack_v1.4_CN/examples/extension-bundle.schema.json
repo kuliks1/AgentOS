@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExtensionBundleManifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bundle_id",
+    "version",
+    "publisher",
+    "artifacts",
+    "capabilities",
+    "signature"
+  ],
+  "properties": {
+    "bundle_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "publisher": {
+      "type": "string"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "requested_permissions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sbom_ref": {
+      "type": "string"
+    },
+    "provenance_ref": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "string"
+    },
+    "canary_policy": {
+      "type": "object"
+    },
+    "rollback": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+
+    digraph G {
+      graph [rankdir=TB, bgcolor="transparent", pad=0.2, nodesep=0.26, ranksep=0.34, splines=ortho, fontname="Noto Sans CJK SC" fontsize=11 color="#6B7C8A" penwidth=1.2];
+      node [fontname="Noto Sans CJK SC" fontsize=10 shape=box style="rounded,filled" color="#AAB7C2" penwidth=1.1 margin="0.14,0.09"]; edge [fontname="Noto Sans CJK SC" fontsize=9 color="#6B7C8A" arrowsize=0.7 penwidth=1.1];
+      a [label="Ingest
+PDF / URL / 附件 + 元数据", fillcolor="#E8F3F6"];
+      b [label="Deterministic Parse
+目录、章节、表格、图片、页码", fillcolor="#F0F3F7"];
+      c [label="Evidence Registry
+原文定位、页码、哈希、可信等级", fillcolor="#E9EEF7"];
+      r1 [label="技术分析 Agent", fillcolor="#FFF0D7", color="#D8A451"];
+      r2 [label="市场/商业 Agent", fillcolor="#FFF0D7", color="#D8A451"];
+      r3 [label="数据与方法 Agent", fillcolor="#FFF0D7", color="#D8A451"];
+      r4 [label="质疑/反例 Agent", fillcolor="#FFF0D7", color="#D8A451"];
+      s [label="Synthesis Agent
+共识、分歧、趋势、行动项", fillcolor="#DFF3ED", color="#70AFA3"];
+      v [label="Fact & Citation Verifier
+每个关键 Claim 绑定 Evidence", fillcolor="#FDECEC", color="#C88181"];
+      o [label="Report Artifacts
+执行摘要、数据表、风险、建议、引用", fillcolor="#E8F3F6"];
+      m [label="Memory Candidate
+仅写入已验证结论与来源", fillcolor="#F0F3F7"];
+      a -> b -> c;
+      c -> r1; c -> r2; c -> r3; c -> r4;
+      {rank=same; r1; r2; r3; r4;}
+      r1 -> s; r2 -> s; r3 -> s; r4 -> s;
+      s -> v -> o -> m;
+    }
+    

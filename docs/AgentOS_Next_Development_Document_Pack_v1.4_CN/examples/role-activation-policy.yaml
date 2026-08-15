@@ -1,0 +1,12 @@
+version: role-activation@1
+qa:
+  any:
+    - change.cross_module
+    - acceptance.coverage < 0.8
+    - tags contains "concurrency"
+security:
+  any_tags: [auth, permission, payment, crypto, secret, upload, network, sandbox, production]
+iam:
+  any_actions: [role.create, scope.add, connector.grant, service_account.change]
+privacy:
+  any_data: [pii, restricted, cross_region, long_term_memory]

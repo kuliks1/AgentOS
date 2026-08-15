@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentTopology",
+  "type": "object",
+  "required": ["topology_id", "task_id", "state_revision", "nodes", "edges", "limits"],
+  "properties": {
+    "topology_id": {"type": "string"},
+    "task_id": {"type": "string"},
+    "state_revision": {"type": "integer", "minimum": 0},
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["instance_id", "role", "status"],
+        "properties": {
+          "instance_id": {"type": "string"},
+          "role": {"type": "string"},
+          "profile_version": {"type": "string"},
+          "status": {"enum": ["planned", "active", "completed", "failed", "released"]},
+          "lease_expires_at": {"type": "string", "format": "date-time"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "dependency_type"],
+        "properties": {
+          "from": {"type": "string"},
+          "to": {"type": "string"},
+          "dependency_type": {"enum": ["data", "control", "review", "join"]}
+        },
+        "additionalProperties": false
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": ["max_width", "max_depth"],
+      "properties": {
+        "max_width": {"type": "integer", "minimum": 1},
+        "max_depth": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
