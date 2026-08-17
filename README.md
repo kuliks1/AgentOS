@@ -1,6 +1,6 @@
-# AgentOS Next — M4 Open-world Capability Registry Foundation
+# AgentOS Next — M5 Governed SOP and Procedural Memory Foundation
 
-This repository implements the M0-M4 trusted baseline for AgentOS Next v1.4:
+This repository implements the M0-M5 trusted baseline for AgentOS Next v1.4:
 
 - tenant-derived security context and fail-closed enforcement;
 - versioned Task, Run, Artifact, Audit, and Runtime Event contracts;
@@ -19,9 +19,13 @@ This repository implements the M0-M4 trusted baseline for AgentOS Next v1.4:
 - open-world task classification with explicit unsupported and temporary-build outcomes;
 - Provider lifecycle, drain/quiescence, and committed-consumer tracking;
 - two-stage, low-risk, no-network temporary Capability verification and token issuance.
+- immutable, tenant-scoped SOP definitions and deterministic pattern-mined candidates;
+- historical Capability-path replay, permission-expansion checks, and drift gates;
+- action-bound one-shot owner approval, deterministic canary selection, activation gates,
+  execution outcomes, revocation, and rollback propagation.
 
-M4 still excludes SOP promotion, specialist-agent teams, learned routing, and general
-production external writes. See `docs/m4/VALIDATION_REPORT.md`.
+M5 still excludes specialist-agent teams, learned routing, and general production external
+writes. See `docs/m5/VALIDATION_REPORT.md`.
 
 ## Quick start
 

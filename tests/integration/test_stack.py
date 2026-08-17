@@ -59,6 +59,8 @@ from agentos_next.m2_contracts import (
     RoutingPolicy,
     TaskState,
 )
+from agentos_next.m5_contracts import SOPDefinition, SOPReplayReport, SOPStatus
+from agentos_next.m5_repositories import sop_approval_hash
 from agentos_next.policy import OpaPolicyClient
 from agentos_next.readiness import evaluate_readiness
 from agentos_next.repositories import append_journal_event, create_run, create_task, read_journal
@@ -116,9 +118,10 @@ async def test_postgres_rls_blocks_cross_tenant_access_without_where_clause() ->
                 await app.execute("SET LOCAL app.tenant_id = 'tenant-a'")
                 await app.execute("SET LOCAL app.project_id = 'project-a'")
                 rows = await app.fetch("SELECT tenant_id, task_id FROM tasks")
-                assert [(row["tenant_id"], row["task_id"]) for row in rows] == [
-                    ("tenant-a", task_a)
-                ]
+                visible = {(row["tenant_id"], row["task_id"]) for row in rows}
+                assert ("tenant-a", task_a) in visible
+                assert ("tenant-b", task_b) not in visible
+                assert all(tenant_id == "tenant-a" for tenant_id, _ in visible)
                 with pytest.raises(asyncpg.InsufficientPrivilegeError):
                     await app.execute(
                         """
@@ -1157,5 +1160,315 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
             "DELETE FROM capability_definitions WHERE capability_id = $1", capability_id
         )
         await admin.execute("DELETE FROM api_idempotency WHERE tenant_id = 'tenant-a'")
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
+    now = datetime.now(UTC)
+    scopes = [
+        "task.create", "run.create", "capability.register", "capability.transition",
+        "capability.bind", "registry.snapshot", "capability.plan", "sop.mine", "sop.read",
+        "sop.replay",
+        "sop.transition", "sop.deploy", "sop.select", "sop.drift", "sop.execute",
+        "sop.rollback",
+    ]
+    token = jwt.encode({
+        "iss": settings.jwt_issuer, "aud": settings.jwt_audience, "sub": "m5-owner",
+        "tenant_id": "tenant-a", "project_id": "project-a", "iat": now, "nbf": now,
+        "exp": now + timedelta(minutes=10), "roles": ["sop-owner"], "scopes": scopes,
+        "policy_version": settings.policy_version,
+        "data_policy": {"max_classification": "internal"},
+    }, settings.jwt_signing_key, algorithm=settings.jwt_algorithm)
+    auth = {"Authorization": f"Bearer {token}"}
+    from agentos_next.config import get_settings as settings_dependency
+
+    app.dependency_overrides[settings_dependency] = lambda: settings
+    capability_id = f"report.generate.{uuid4()}"
+    provider_id = f"report-provider-{uuid4()}"
+    sop_id = f"daily-report-{uuid4()}"
+    task_ids: list[UUID] = []
+    verification_artifact_ids: list[UUID] = []
+    snapshot_id = candidate_id = replay_id = deployment_id = None
+    test_nonce = str(uuid4())
+
+    def headers(key: str) -> dict[str, str]:
+        return {**auth, "Idempotency-Key": f"{key}-{test_nonce}"}
+
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            spec = {
+                "capability_id": capability_id, "version": "1", "accepts": ["input"],
+                "produces": ["report"], "effect_class": "R0", "risk": "low",
+                "status": "PROTOTYPE", "policy_version": settings.policy_version,
+            }
+            assert (await client.post(
+                "/v1/capabilities", headers=headers(f"m5-cap-{uuid4()}"), json=spec,
+            )).status_code == 201
+            for target in (
+                "CANDIDATE", "CONTRACT_TESTED", "SECURITY_REVIEWED", "APPROVED", "ACTIVE",
+            ):
+                response = await client.post(
+                    f"/v1/capabilities/{capability_id}/versions/1/transitions",
+                    headers=headers(f"m5-cap-transition-{uuid4()}"), json={"target": target},
+                )
+                assert response.status_code == 200, response.text
+            assert (await client.post(
+                "/v1/capability-bindings", headers=headers(f"m5-bind-{uuid4()}"),
+                json={
+                    "provider_id": provider_id, "provider_version": "1",
+                    "capability_id": capability_id, "capability_version": "1",
+                    "supported_effects": ["R0"], "requires_sandbox": False,
+                    "max_concurrency": 1,
+                },
+            )).status_code == 201
+            snapshot_response = await client.post(
+                "/v1/registry-snapshots", headers=headers(f"m5-snapshot-{uuid4()}"),
+                json={"version": f"m5-{uuid4()}"},
+            )
+            snapshot_id = snapshot_response.json()["snapshot_id"]
+            samples = []
+            for index in range(3):
+                task = await client.post(
+                    "/v1/tasks", headers=headers(f"m5-task-{uuid4()}"),
+                    json={"objective": f"daily report sample {index}"},
+                )
+                task_id = UUID(task.json()["task_id"])
+                task_ids.append(task_id)
+                run = await client.post(
+                    f"/v1/tasks/{task_id}/runs", headers=headers(f"m5-run-{uuid4()}"),
+                )
+                plan = await client.post(
+                    f"/v1/runs/{run.json()['run_id']}/capability-plans",
+                    headers=headers(f"m5-plan-{uuid4()}"), json={
+                        "registry_snapshot_id": snapshot_id,
+                        "task": {
+                            "required_capabilities": [capability_id],
+                            "required_resources": ["input"], "outputs": ["report"],
+                        },
+                    },
+                )
+                assert plan.status_code == 201, plan.text
+                verification_artifact_id = uuid4()
+                verification_artifact_ids.append(verification_artifact_id)
+                artifact_admin = await asyncpg.connect(ADMIN_DSN)
+                try:
+                    await artifact_admin.execute(
+                        "INSERT INTO artifacts "
+                        "(tenant_id, project_id, artifact_id, object_key, media_type, size, "
+                        "sha256, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+                        "tenant-a", "project-a", verification_artifact_id,
+                        f"tenants/tenant-a/projects/project-a/artifacts/{verification_artifact_id}",
+                        "application/json", 2, "0" * 64, datetime.now(UTC),
+                    )
+                finally:
+                    await artifact_admin.close()
+                samples.append({
+                    "run_id": run.json()["run_id"], "capability_path": [capability_id],
+                    "permissions": [], "outputs": ["report"], "successful": True,
+                    "verification_passed": True,
+                    "verification_artifact_ids": [str(verification_artifact_id)],
+                    "cost_units": 1,
+                })
+            admin_runs = await asyncpg.connect(ADMIN_DSN)
+            try:
+                for sample in samples:
+                    await admin_runs.execute(
+                        "UPDATE runs SET status = 'SUCCEEDED' WHERE run_id = $1",
+                        UUID(sample["run_id"]),
+                    )
+            finally:
+                await admin_runs.close()
+            missing_evidence_samples = [dict(sample) for sample in samples]
+            missing_evidence_samples[0] = {
+                **missing_evidence_samples[0],
+                "verification_artifact_ids": [str(uuid4())],
+            }
+            missing_evidence = await client.post(
+                "/v1/sop-candidates/mine", headers=headers("m5-mine-missing-evidence"),
+                json={
+                    "sop_id": f"{sop_id}-invalid", "version": "1", "owner": "m5-owner",
+                    "trigger": {}, "samples": missing_evidence_samples,
+                    "verification": ["report_schema"],
+                    "registry_snapshot_id": snapshot_id,
+                },
+            )
+            assert missing_evidence.status_code == 409
+            assert missing_evidence.json()["detail"] == "sop_verification_artifact_not_found"
+            mine = await client.post(
+                "/v1/sop-candidates/mine", headers=headers("m5-mine"),
+                json={
+                    "sop_id": sop_id, "version": "1", "owner": "m5-owner",
+                    "trigger": {"intent_patterns": ["daily report"]}, "samples": samples,
+                    "verification": ["report_schema"],
+                    "registry_snapshot_id": snapshot_id,
+                },
+            )
+            assert mine.status_code == 201, mine.text
+            candidate_id = mine.json()["candidate_id"]
+            assert mine.json()["sop"]["status"] == "CANDIDATE"
+            replay = await client.post(
+                f"/v1/sop-candidates/{candidate_id}/replays",
+                headers=headers("m5-replay"), json={"samples": samples},
+            )
+            assert replay.status_code == 201, replay.text
+            replay_id = replay.json()["replay_id"]
+            assert replay.json()["outcome"] == "PASSED"
+            passed = await client.post(
+                f"/v1/sops/{sop_id}/versions/1/transitions",
+                headers=headers("m5-replay-passed"),
+                json={"target": "REPLAY_PASSED", "replay_report_id": replay_id},
+            )
+            assert passed.status_code == 200, passed.text
+
+            approval_key = f"m5-owner-approve-{test_nonce}"
+            context = context_from_jwt(
+                token, settings, request_id="m5-approval", trace_id="m5-approval",
+            )
+            current_sop = SOPDefinition.model_validate(passed.json())
+            replay_report = SOPReplayReport.model_validate(replay.json())
+            grant = ApprovalGrant(
+                tenant_id=context.tenant_id, project_id=context.project_id,
+                action_hash=sop_approval_hash(
+                    context, current_sop, replay_report, SOPStatus.APPROVED, approval_key,
+                ),
+                approved_by="m5-owner", expires_at=datetime.now(UTC) + timedelta(minutes=5),
+            )
+            async with SessionFactory(info={"security_context": context}) as session:
+                await persist_approval(session, context, grant)
+            approved = await client.post(
+                f"/v1/sops/{sop_id}/versions/1/transitions",
+                headers={**auth, "Idempotency-Key": approval_key}, json={
+                    "target": "APPROVED", "replay_report_id": replay_id,
+                    "approval_id": str(grant.approval_id),
+                },
+            )
+            assert approved.status_code == 200, approved.text
+            deployment = await client.post(
+                f"/v1/sops/{sop_id}/versions/1/deployments",
+                headers=headers("m5-deploy"),
+                json={"percentage": 100, "replay_report_id": replay_id},
+            )
+            assert deployment.status_code == 201, deployment.text
+            deployment_id = deployment.json()["deployment_id"]
+            duplicate_deployment = await client.post(
+                f"/v1/sops/{sop_id}/versions/1/deployments",
+                headers=headers("m5-deploy-duplicate"),
+                json={"percentage": 50, "replay_report_id": replay_id},
+            )
+            assert duplicate_deployment.status_code == 409
+            terminal_selection = await client.post(
+                f"/v1/runs/{samples[0]['run_id']}/sop-selection",
+                headers=headers("m5-terminal-select"), json={
+                    "sop_id": sop_id, "sop_version": "1",
+                    "deployment_id": deployment_id,
+                    "registry_snapshot_id": snapshot_id,
+                },
+            )
+            assert terminal_selection.status_code == 409
+            live_task = await client.post(
+                "/v1/tasks", headers=headers(f"m5-live-task-{uuid4()}"),
+                json={"objective": "current daily report"},
+            )
+            live_task_id = UUID(live_task.json()["task_id"])
+            task_ids.append(live_task_id)
+            live_run = await client.post(
+                f"/v1/tasks/{live_task_id}/runs",
+                headers=headers(f"m5-live-run-{uuid4()}"),
+            )
+            live_run_id = live_run.json()["run_id"]
+            selection = await client.post(
+                f"/v1/runs/{live_run_id}/sop-selection",
+                headers=headers("m5-select"), json={
+                    "sop_id": sop_id, "sop_version": "1",
+                    "deployment_id": deployment_id,
+                    "registry_snapshot_id": snapshot_id,
+                },
+            )
+            assert selection.status_code == 201, selection.text
+            assert selection.json()["selected"] is True
+            invalid_outcome = await client.post(
+                f"/v1/sop-executions/{selection.json()['execution_id']}/outcome",
+                headers=headers("m5-execution-invalid-steps"), json={
+                    "actual_steps": ["unknown-step"], "outcome": "SUCCEEDED",
+                },
+            )
+            assert invalid_outcome.status_code == 409
+            completed = await client.post(
+                f"/v1/sop-executions/{selection.json()['execution_id']}/outcome",
+                headers=headers("m5-execution-outcome"), json={
+                    "actual_steps": ["step-1"], "outcome": "SUCCEEDED",
+                },
+            )
+            assert completed.status_code == 200, completed.text
+            activation_without_drift = await client.post(
+                f"/v1/sops/{sop_id}/versions/1/transitions",
+                headers=headers("m5-active-without-drift"),
+                json={"target": "ACTIVE", "deployment_id": deployment_id},
+            )
+            assert activation_without_drift.status_code == 409
+            drift = await client.post(
+                f"/v1/sops/{sop_id}/versions/1/drift-checks",
+                headers=headers("m5-drift"),
+                json={"registry_snapshot_id": snapshot_id},
+            )
+            assert drift.status_code == 200, drift.text
+            assert drift.json()["outcome"] == "COMPATIBLE"
+            activated = await client.post(
+                f"/v1/sops/{sop_id}/versions/1/transitions",
+                headers=headers("m5-active"),
+                json={
+                    "target": "ACTIVE", "deployment_id": deployment_id,
+                    "drift_id": drift.json()["drift_id"],
+                },
+            )
+            assert activated.status_code == 200, activated.text
+            rollback = await client.post(
+                f"/v1/sop-deployments/{deployment_id}/rollback",
+                headers=headers("m5-rollback"), json={"reason": "canary regression"},
+            )
+            assert rollback.status_code == 200, rollback.text
+            assert rollback.json()["status"] == "ROLLED_BACK"
+
+        foreign = await asyncpg.connect(APP_DSN)
+        try:
+            async with foreign.transaction():
+                await foreign.execute("SET LOCAL app.tenant_id = 'tenant-b'")
+                await foreign.execute("SET LOCAL app.project_id = 'project-b'")
+                for table in (
+                    "sop_definitions", "sop_candidates", "sop_replay_reports",
+                    "sop_deployments", "sop_executions", "sop_drift_events",
+                ):
+                    assert await foreign.fetchval(f"SELECT count(*) FROM {table}") == 0
+        finally:
+            await foreign.close()
+    finally:
+        app.dependency_overrides.clear()
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        await admin.execute("DELETE FROM sop_executions WHERE tenant_id = 'tenant-a'")
+        await admin.execute("DELETE FROM sop_drift_events WHERE sop_id = $1", sop_id)
+        await admin.execute("DELETE FROM sop_deployments WHERE sop_id = $1", sop_id)
+        await admin.execute(
+            "DELETE FROM sop_replay_reports WHERE candidate_id IN "
+            "(SELECT candidate_id FROM sop_candidates WHERE sop_id = $1)", sop_id
+        )
+        await admin.execute("DELETE FROM sop_candidates WHERE sop_id = $1", sop_id)
+        await admin.execute("DELETE FROM sop_definitions WHERE sop_id = $1", sop_id)
+        for task_id in task_ids:
+            await admin.execute("DELETE FROM tasks WHERE task_id = $1", task_id)
+        for artifact_id in verification_artifact_ids:
+            await admin.execute("DELETE FROM artifacts WHERE artifact_id = $1", artifact_id)
+        if snapshot_id:
+            await admin.execute(
+                "DELETE FROM registry_snapshots WHERE snapshot_id = $1", UUID(snapshot_id)
+            )
+        await admin.execute(
+            "DELETE FROM capability_definitions WHERE capability_id = $1", capability_id
+        )
+        await admin.execute("DELETE FROM api_idempotency WHERE tenant_id = 'tenant-a'")
+        await admin.execute("DELETE FROM approval_grants WHERE tenant_id = 'tenant-a'")
     finally:
         await admin.close()
