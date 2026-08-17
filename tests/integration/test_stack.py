@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import hashlib
 import os
 from datetime import UTC, datetime, timedelta
@@ -286,14 +286,20 @@ async def test_m1_registry_and_workspace_are_tenant_scoped(context) -> None:
         async with app.transaction():
             await app.execute("SET LOCAL app.tenant_id = 'tenant-b'")
             await app.execute("SET LOCAL app.project_id = 'project-b'")
-            assert await app.fetchval(
-                "SELECT count(*) FROM repositories WHERE repository_id = $1",
-                repository.repository_id,
-            ) == 0
-            assert await app.fetchval(
-                "SELECT count(*) FROM workspaces WHERE workspace_id = $1",
-                lease.workspace_id,
-            ) == 0
+            assert (
+                await app.fetchval(
+                    "SELECT count(*) FROM repositories WHERE repository_id = $1",
+                    repository.repository_id,
+                )
+                == 0
+            )
+            assert (
+                await app.fetchval(
+                    "SELECT count(*) FROM workspaces WHERE workspace_id = $1",
+                    lease.workspace_id,
+                )
+                == 0
+            )
     finally:
         await app.close()
 
@@ -326,8 +332,8 @@ async def test_ephemeral_sandbox_is_non_root_and_has_no_network(tmp_path) -> Non
         tmp_path,
         (
             "-c",
-            "test \"$(id -u)\" != 0 && test ! -e /var/run/docker.sock && "
-            "test -z \"$(ip route 2>/dev/null | grep default)\" && "
+            'test "$(id -u)" != 0 && test ! -e /var/run/docker.sock && '
+            'test -z "$(ip route 2>/dev/null | grep default)" && '
             "touch /workspace/probe && ! touch /root-forbidden 2>/dev/null",
         ),
         limits,
@@ -339,8 +345,9 @@ async def test_ephemeral_sandbox_is_non_root_and_has_no_network(tmp_path) -> Non
 @pytest.mark.asyncio(loop_scope="module")
 async def test_m2_routing_cycle_is_immutable_and_tenant_scoped(context) -> None:
     task, run = await create_owned_run(context)
-    state = TaskState(task_id=task.task_id, run_id=run.run_id, revision=1,
-                      acceptance={"done": True})
+    state = TaskState(
+        task_id=task.task_id, run_id=run.run_id, revision=1, acceptance={"done": True}
+    )
     readiness = evaluate_readiness(())
     policy = RoutingPolicy(
         version="routing/rules-v1",
@@ -363,9 +370,12 @@ async def test_m2_routing_cycle_is_immutable_and_tenant_scoped(context) -> None:
         async with app.transaction():
             await app.execute("SET LOCAL app.tenant_id = 'tenant-b'")
             await app.execute("SET LOCAL app.project_id = 'project-b'")
-            assert await app.fetchval(
-                "SELECT count(*) FROM routing_decisions WHERE run_id = $1", state.run_id
-            ) == 0
+            assert (
+                await app.fetchval(
+                    "SELECT count(*) FROM routing_decisions WHERE run_id = $1", state.run_id
+                )
+                == 0
+            )
     finally:
         await app.close()
     admin = await asyncpg.connect(ADMIN_DSN)
@@ -452,9 +462,7 @@ async def test_m2_task_and_run_real_api_entry(settings) -> None:
             )
             assert created.status_code == 201, created.text
             task_id = created.json()["task_id"]
-            repeated_task = await client.post(
-                "/v1/tasks", headers=task_headers, json=task_payload
-            )
+            repeated_task = await client.post("/v1/tasks", headers=task_headers, json=task_payload)
             assert repeated_task.status_code == 201
             assert repeated_task.json()["task_id"] == task_id
             conflicting_task = await client.post(
@@ -469,9 +477,7 @@ async def test_m2_task_and_run_real_api_entry(settings) -> None:
             )
             assert run.status_code == 201, run.text
             run_id = run.json()["run_id"]
-            repeated_run = await client.post(
-                f"/v1/tasks/{task_id}/runs", headers=run_headers
-            )
+            repeated_run = await client.post(f"/v1/tasks/{task_id}/runs", headers=run_headers)
             assert repeated_run.status_code == 201
             assert repeated_run.json()["run_id"] == run_id
             api_context = context_from_jwt(
@@ -494,9 +500,7 @@ async def test_m2_task_and_run_real_api_entry(settings) -> None:
                 state,
                 readiness,
                 policy,
-                BudgetSnapshot(
-                    remaining_actions=1, remaining_agents=1, remaining_seconds=30
-                ),
+                BudgetSnapshot(remaining_actions=1, remaining_agents=1, remaining_seconds=30),
                 registry_version="static/v1",
             )
             async with SessionFactory(info={"security_context": api_context}) as session:
@@ -554,9 +558,7 @@ async def test_effect_and_approval_survive_new_database_session(context) -> None
 
     admin = await asyncpg.connect(ADMIN_DSN)
     try:
-        await admin.execute(
-            "DELETE FROM approval_grants WHERE approval_id = $1", grant.approval_id
-        )
+        await admin.execute("DELETE FROM approval_grants WHERE approval_id = $1", grant.approval_id)
         await admin.execute(
             "DELETE FROM effect_records WHERE idempotency_key = $1", action.idempotency_key
         )
@@ -578,9 +580,7 @@ async def test_budget_failure_and_secret_are_durable(context) -> None:
         recommended_route=ActionCategory.RETRY_WITH_CHANGE,
     )
     broker = SecretBroker({"github-app": "must-not-be-persisted"})
-    lease = broker.issue(
-        "github-app", action_hash="c" * 64, audience="git-publisher"
-    )
+    lease = broker.issue("github-app", action_hash="c" * 64, audience="git-publisher")
     async with SessionFactory(info={"security_context": context}) as session:
         await initialize_budget(
             session,
@@ -591,21 +591,22 @@ async def test_budget_failure_and_secret_are_durable(context) -> None:
         remaining = await reserve_budget(
             session,
             context,
-            BudgetReservation(
-                run_id=run_id, state_revision=1, actions=1, agents=1, seconds=10
-            ),
+            BudgetReservation(run_id=run_id, state_revision=1, actions=1, agents=1, seconds=10),
         )
         assert remaining.remaining_actions == 0
         await persist_failure(session, context, run_id, failure)
         await persist_secret_lease(session, context, lease, "vault://github-app")
     async with SessionFactory(info={"security_context": context}) as restarted:
-        assert await consume_secret_lease(
-            restarted,
-            context,
-            lease.capability_token,
-            action_hash="c" * 64,
-            audience="git-publisher",
-        ) == "vault://github-app"
+        assert (
+            await consume_secret_lease(
+                restarted,
+                context,
+                lease.capability_token,
+                action_hash="c" * 64,
+                audience="git-publisher",
+            )
+            == "vault://github-app"
+        )
         with pytest.raises(PermissionError, match="secret_lease_already_consumed"):
             await consume_secret_lease(
                 restarted,
@@ -660,16 +661,22 @@ async def test_budget_reservation_is_atomic_under_concurrency(context) -> None:
 
     results = await asyncio.gather(compete(), compete())
     assert sum(isinstance(result, BudgetSnapshot) for result in results) == 1
-    assert sum(
-        isinstance(result, DurableConflictError) and str(result) == "budget_exhausted"
-        for result in results
-    ) == 1
+    assert (
+        sum(
+            isinstance(result, DurableConflictError) and str(result) == "budget_exhausted"
+            for result in results
+        )
+        == 1
+    )
 
     admin = await asyncpg.connect(ADMIN_DSN)
     try:
-        assert await admin.fetchval(
-            "SELECT count(*) FROM budget_reservations WHERE run_id = $1", run_id
-        ) == 1
+        assert (
+            await admin.fetchval(
+                "SELECT count(*) FROM budget_reservations WHERE run_id = $1", run_id
+            )
+            == 1
+        )
         await admin.execute("DELETE FROM budget_reservations WHERE run_id = $1", run_id)
         await admin.execute("DELETE FROM budget_accounts WHERE run_id = $1", run_id)
     finally:
@@ -680,8 +687,9 @@ async def test_budget_reservation_is_atomic_under_concurrency(context) -> None:
 @pytest.mark.asyncio(loop_scope="module")
 async def test_state_revision_and_routing_decision_are_append_only(context) -> None:
     task, run = await create_owned_run(context)
-    state = TaskState(task_id=task.task_id, run_id=run.run_id, revision=1,
-                      acceptance={"done": True})
+    state = TaskState(
+        task_id=task.task_id, run_id=run.run_id, revision=1, acceptance={"done": True}
+    )
     readiness = evaluate_readiness(())
     policy = RoutingPolicy(
         version="routing/rules-v1",
@@ -706,9 +714,12 @@ async def test_state_revision_and_routing_decision_are_append_only(context) -> N
     admin = await asyncpg.connect(ADMIN_DSN)
     try:
         for table in ("routing_decisions", "readiness_snapshots", "task_state_revisions"):
-            assert await admin.fetchval(
-                f"SELECT count(*) FROM {table} WHERE run_id = $1", state.run_id
-            ) == 1
+            assert (
+                await admin.fetchval(
+                    f"SELECT count(*) FROM {table} WHERE run_id = $1", state.run_id
+                )
+                == 1
+            )
             await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", state.run_id)
     finally:
         await admin.close()
@@ -720,17 +731,29 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
     now = datetime.now(UTC)
     token = jwt.encode(
         {
-            "iss": settings.jwt_issuer, "aud": settings.jwt_audience, "sub": "m3-user",
-            "tenant_id": "tenant-a", "project_id": "project-a", "iat": now, "nbf": now,
-            "exp": now + timedelta(minutes=5), "roles": ["developer"],
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
+            "sub": "m3-user",
+            "tenant_id": "tenant-a",
+            "project_id": "project-a",
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(minutes=5),
+            "roles": ["developer"],
             "scopes": [
-                "task.create", "run.create", "context.compile", "context.read",
-                "memory.write", "memory.read", "memory.transition",
+                "task.create",
+                "run.create",
+                "context.compile",
+                "context.read",
+                "memory.write",
+                "memory.read",
+                "memory.transition",
             ],
             "policy_version": settings.policy_version,
             "data_policy": {"max_classification": "internal", "external_model_allowed": False},
         },
-        settings.jwt_signing_key, algorithm=settings.jwt_algorithm,
+        settings.jwt_signing_key,
+        algorithm=settings.jwt_algorithm,
     )
     headers = {"Authorization": f"Bearer {token}"}
     from agentos_next.config import get_settings as settings_dependency
@@ -741,7 +764,8 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             task_response = await client.post(
-                "/v1/tasks", headers={**headers, "Idempotency-Key": f"m3-task-{uuid4()}"},
+                "/v1/tasks",
+                headers={**headers, "Idempotency-Key": f"m3-task-{uuid4()}"},
                 json={"objective": "compile safe context"},
             )
             assert task_response.status_code == 201, task_response.text
@@ -753,31 +777,51 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
             assert run_response.status_code == 201, run_response.text
             run_id = run_response.json()["run_id"]
             context_payload = {
-                    "state_revision": 1, "agent_instance": "coder",
-                    "model_policy_version": "model/v1",
-                    "context_policy_version": settings.policy_version,
-                    "budget": {"input_tokens": 1000},
-                    "candidates": [
-                        {
-                            "ref": "repo://safe", "tenant_id": "tenant-a",
-                            "project_id": "project-a", "sensitivity": "internal",
-                            "policy_version": settings.policy_version, "content_type": "code",
-                            "content_hash": "a" * 64, "source": "repo", "token_cost": 100,
-                            "relevance": 1, "information_gain": 1, "dependency_coverage": 1,
-                            "reliability": 1, "temporal_fit": 1, "redundancy": 0,
-                        },
-                        {
-                            "ref": "repo://foreign", "tenant_id": "tenant-b",
-                            "project_id": "project-b", "sensitivity": "internal",
-                            "policy_version": settings.policy_version, "content_type": "code",
-                            "content_hash": "b" * 64, "source": "repo", "token_cost": 10,
-                            "relevance": 1, "information_gain": 1, "dependency_coverage": 1,
-                            "reliability": 1, "temporal_fit": 1, "redundancy": 0,
-                        },
-                    ],
-                }
+                "state_revision": 1,
+                "agent_instance": "coder",
+                "model_policy_version": "model/v1",
+                "context_policy_version": settings.policy_version,
+                "budget": {"input_tokens": 1000},
+                "candidates": [
+                    {
+                        "ref": "repo://safe",
+                        "tenant_id": "tenant-a",
+                        "project_id": "project-a",
+                        "sensitivity": "internal",
+                        "policy_version": settings.policy_version,
+                        "content_type": "code",
+                        "content_hash": "a" * 64,
+                        "source": "repo",
+                        "token_cost": 100,
+                        "relevance": 1,
+                        "information_gain": 1,
+                        "dependency_coverage": 1,
+                        "reliability": 1,
+                        "temporal_fit": 1,
+                        "redundancy": 0,
+                    },
+                    {
+                        "ref": "repo://foreign",
+                        "tenant_id": "tenant-b",
+                        "project_id": "project-b",
+                        "sensitivity": "internal",
+                        "policy_version": settings.policy_version,
+                        "content_type": "code",
+                        "content_hash": "b" * 64,
+                        "source": "repo",
+                        "token_cost": 10,
+                        "relevance": 1,
+                        "information_gain": 1,
+                        "dependency_coverage": 1,
+                        "reliability": 1,
+                        "temporal_fit": 1,
+                        "redundancy": 0,
+                    },
+                ],
+            }
             context_response = await client.post(
-                f"/v1/runs/{run_id}/context-snapshots", headers=headers,
+                f"/v1/runs/{run_id}/context-snapshots",
+                headers=headers,
                 json=context_payload,
             )
             assert context_response.status_code == 201, context_response.text
@@ -785,7 +829,8 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
             assert context_response.json()["excluded"][0]["reason_code"] == "cross_tenant_denied"
             snapshot_id = context_response.json()["snapshot_id"]
             repeated_context = await client.post(
-                f"/v1/runs/{run_id}/context-snapshots", headers=headers,
+                f"/v1/runs/{run_id}/context-snapshots",
+                headers=headers,
                 json=context_payload,
             )
             assert repeated_context.json()["snapshot_id"] == snapshot_id
@@ -793,24 +838,32 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
             assert replay.json()["snapshot_hash"] == context_response.json()["snapshot_hash"]
 
             memory_payload = {
-                "type": "semantic", "tenant_id": "tenant-a", "project_id": "project-a",
-                "summary": "project uses pnpm", "source_refs": ["repo://package.json"],
-                "provenance": "verified_artifact", "confidence": 0.98,
-                "sensitivity": "internal", "policy_version": settings.policy_version,
+                "type": "semantic",
+                "tenant_id": "tenant-a",
+                "project_id": "project-a",
+                "summary": "project uses pnpm",
+                "source_refs": ["repo://package.json"],
+                "provenance": "verified_artifact",
+                "confidence": 0.98,
+                "sensitivity": "internal",
+                "policy_version": settings.policy_version,
             }
-            memory_response = await client.post("/v1/memories", headers=headers,
-                                                json=memory_payload)
+            memory_response = await client.post(
+                "/v1/memories", headers=headers, json=memory_payload
+            )
             assert memory_response.status_code == 201, memory_response.text
             memory_id = memory_response.json()["memory_id"]
             activated = await client.post(
-                f"/v1/memories/{memory_id}/transitions", headers=headers,
+                f"/v1/memories/{memory_id}/transitions",
+                headers=headers,
                 json={"target": "active"},
             )
             assert activated.status_code == 200
             memories = await client.get("/v1/memories", headers=headers)
             assert [item["memory_id"] for item in memories.json()] == [memory_id]
             revoked = await client.post(
-                f"/v1/memories/{memory_id}/transitions", headers=headers,
+                f"/v1/memories/{memory_id}/transitions",
+                headers=headers,
                 json={"target": "revoked"},
             )
             assert revoked.status_code == 200
@@ -822,12 +875,18 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
             async with foreign.transaction():
                 await foreign.execute("SET LOCAL app.tenant_id = 'tenant-b'")
                 await foreign.execute("SET LOCAL app.project_id = 'project-b'")
-                assert await foreign.fetchval(
-                    "SELECT count(*) FROM context_snapshots WHERE run_id = $1", UUID(run_id)
-                ) == 0
-                assert await foreign.fetchval(
-                    "SELECT count(*) FROM memory_records WHERE memory_id = $1", UUID(memory_id)
-                ) == 0
+                assert (
+                    await foreign.fetchval(
+                        "SELECT count(*) FROM context_snapshots WHERE run_id = $1", UUID(run_id)
+                    )
+                    == 0
+                )
+                assert (
+                    await foreign.fetchval(
+                        "SELECT count(*) FROM memory_records WHERE memory_id = $1", UUID(memory_id)
+                    )
+                    == 0
+                )
         finally:
             await foreign.close()
     finally:
@@ -836,9 +895,7 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
     try:
         if memory_id:
             await admin.execute("DELETE FROM memory_records WHERE memory_id = $1", UUID(memory_id))
-            await admin.execute(
-                "DELETE FROM outbox WHERE payload->>'memory_id' = $1", memory_id
-            )
+            await admin.execute("DELETE FROM outbox WHERE payload->>'memory_id' = $1", memory_id)
         await admin.execute("DELETE FROM api_idempotency WHERE tenant_id = 'tenant-a'")
         if task_id:
             await admin.execute("DELETE FROM tasks WHERE task_id = $1", UUID(task_id))
@@ -850,19 +907,36 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
 async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> None:
     now = datetime.now(UTC)
     scopes = [
-        "task.create", "run.create", "capability.register", "capability.transition",
-        "capability.bind", "registry.snapshot", "registry.read", "capability.plan",
-        "provider.register", "provider.lifecycle", "capability.temporary",
+        "task.create",
+        "run.create",
+        "capability.register",
+        "capability.transition",
+        "capability.bind",
+        "registry.snapshot",
+        "registry.read",
+        "capability.plan",
+        "provider.register",
+        "provider.lifecycle",
+        "capability.temporary",
         "capability.temporary.verify",
     ]
     token = jwt.encode(
         {
-            "iss": settings.jwt_issuer, "aud": settings.jwt_audience, "sub": "m4-user",
-            "tenant_id": "tenant-a", "project_id": "project-a", "iat": now, "nbf": now,
-            "exp": now + timedelta(minutes=5), "roles": ["registry-admin"],
-            "scopes": scopes, "policy_version": settings.policy_version,
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
+            "sub": "m4-user",
+            "tenant_id": "tenant-a",
+            "project_id": "project-a",
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(minutes=5),
+            "roles": ["registry-admin"],
+            "scopes": scopes,
+            "policy_version": settings.policy_version,
             "data_policy": {"max_classification": "internal"},
-        }, settings.jwt_signing_key, algorithm=settings.jwt_algorithm,
+        },
+        settings.jwt_signing_key,
+        algorithm=settings.jwt_algorithm,
     )
     auth = {"Authorization": f"Bearer {token}"}
     from agentos_next.config import get_settings as settings_dependency
@@ -879,11 +953,17 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             spec = {
-                "capability_id": capability_id, "version": "1.0",
-                "accepts": ["query"], "produces": ["evidence"],
-                "permissions": [], "effect_class": "R0", "risk": "low",
-                "data_classes": ["public", "internal"], "verification": ["source_check"],
-                "status": "PROTOTYPE", "policy_version": settings.policy_version,
+                "capability_id": capability_id,
+                "version": "1.0",
+                "accepts": ["query"],
+                "produces": ["evidence"],
+                "permissions": [],
+                "effect_class": "R0",
+                "risk": "low",
+                "data_classes": ["public", "internal"],
+                "verification": ["source_check"],
+                "status": "PROTOTYPE",
+                "policy_version": settings.policy_version,
             }
             capability_headers = write_headers("cap")
             registered = await client.post(
@@ -897,19 +977,29 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
             assert set(repeated_registration.json()["data_classes"]) == {"public", "internal"}
             conflicting_spec = {**spec, "accepts": ["different-input"]}
             idempotency_conflict = await client.post(
-                "/v1/capabilities", headers=capability_headers, json=conflicting_spec,
+                "/v1/capabilities",
+                headers=capability_headers,
+                json=conflicting_spec,
             )
             assert idempotency_conflict.status_code == 409
             assert idempotency_conflict.json()["detail"] == "idempotency_key_payload_mismatch"
             unprivileged_token = jwt.encode(
                 {
-                    "iss": settings.jwt_issuer, "aud": settings.jwt_audience,
-                    "sub": "m4-unprivileged", "tenant_id": "tenant-a",
-                    "project_id": "project-a", "iat": now, "nbf": now,
-                    "exp": now + timedelta(minutes=5), "roles": [], "scopes": [],
+                    "iss": settings.jwt_issuer,
+                    "aud": settings.jwt_audience,
+                    "sub": "m4-unprivileged",
+                    "tenant_id": "tenant-a",
+                    "project_id": "project-a",
+                    "iat": now,
+                    "nbf": now,
+                    "exp": now + timedelta(minutes=5),
+                    "roles": [],
+                    "scopes": [],
                     "policy_version": settings.policy_version,
                     "data_policy": {"max_classification": "internal"},
-                }, settings.jwt_signing_key, algorithm=settings.jwt_algorithm,
+                },
+                settings.jwt_signing_key,
+                algorithm=settings.jwt_algorithm,
             )
             unauthorized_replay = await client.post(
                 "/v1/capabilities",
@@ -921,48 +1011,63 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
             )
             assert unauthorized_replay.status_code == 403
             conflict = await client.post(
-                "/v1/capabilities", headers=write_headers("cap-conflict"),
+                "/v1/capabilities",
+                headers=write_headers("cap-conflict"),
                 json=conflicting_spec,
             )
             assert conflict.status_code == 409
             assert conflict.json()["detail"] == "immutable_capability_version_conflict"
             for target in (
-                "CANDIDATE", "CONTRACT_TESTED", "SECURITY_REVIEWED", "APPROVED", "ACTIVE"
+                "CANDIDATE",
+                "CONTRACT_TESTED",
+                "SECURITY_REVIEWED",
+                "APPROVED",
+                "ACTIVE",
             ):
                 transitioned = await client.post(
                     f"/v1/capabilities/{capability_id}/versions/1.0/transitions",
-                    headers=write_headers("transition"), json={"target": target},
+                    headers=write_headers("transition"),
+                    json={"target": target},
                 )
                 assert transitioned.status_code == 200, transitioned.text
             invalid_transition = await client.post(
                 f"/v1/capabilities/{capability_id}/versions/1.0/transitions",
-                headers=write_headers("transition-invalid"), json={"target": "CANDIDATE"},
+                headers=write_headers("transition-invalid"),
+                json={"target": "CANDIDATE"},
             )
             assert invalid_transition.status_code == 409
             binding_payload = {
-                "provider_id": provider_id, "provider_version": "1.0",
-                "capability_id": capability_id, "capability_version": "1.0",
-                "supported_effects": ["R0"], "requires_sandbox": False,
-                "max_concurrency": 2, "data_classes": ["public", "internal"],
+                "provider_id": provider_id,
+                "provider_version": "1.0",
+                "capability_id": capability_id,
+                "capability_version": "1.0",
+                "supported_effects": ["R0"],
+                "requires_sandbox": False,
+                "max_concurrency": 2,
+                "data_classes": ["public", "internal"],
             }
             bound = await client.post(
-                "/v1/capability-bindings", headers=write_headers("bind"),
+                "/v1/capability-bindings",
+                headers=write_headers("bind"),
                 json=binding_payload,
             )
             assert bound.status_code == 201, bound.text
             repeated_binding = await client.post(
-                "/v1/capability-bindings", headers=write_headers("bind-repeat"),
+                "/v1/capability-bindings",
+                headers=write_headers("bind-repeat"),
                 json=binding_payload,
             )
             assert repeated_binding.json()["provider_id"] == provider_id
             assert repeated_binding.json()["capability_id"] == capability_id
             binding_conflict = await client.post(
-                "/v1/capability-bindings", headers=write_headers("bind-conflict"),
+                "/v1/capability-bindings",
+                headers=write_headers("bind-conflict"),
                 json={**binding_payload, "max_concurrency": 3},
             )
             assert binding_conflict.status_code == 409
             snapshot = await client.post(
-                "/v1/registry-snapshots", headers=write_headers("snapshot"),
+                "/v1/registry-snapshots",
+                headers=write_headers("snapshot"),
                 json={"version": "registry/m4-test"},
             )
             assert snapshot.status_code == 201, snapshot.text
@@ -970,66 +1075,69 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
             assert capability_id in {
                 entry["capability"]["capability_id"] for entry in snapshot.json()["entries"]
             }
-            replay = await client.get(
-                f"/v1/registry-snapshots/{snapshot_id}", headers=auth
-            )
+            replay = await client.get(f"/v1/registry-snapshots/{snapshot_id}", headers=auth)
             assert replay.json()["snapshot_hash"] == snapshot.json()["snapshot_hash"]
             repeated_snapshot = await client.post(
-                "/v1/registry-snapshots", headers=write_headers("snapshot-repeat"),
+                "/v1/registry-snapshots",
+                headers=write_headers("snapshot-repeat"),
                 json={"version": "registry/m4-test"},
             )
             assert repeated_snapshot.json()["snapshot_id"] == snapshot_id
-            missing_snapshot = await client.get(
-                f"/v1/registry-snapshots/{uuid4()}", headers=auth
-            )
+            missing_snapshot = await client.get(f"/v1/registry-snapshots/{uuid4()}", headers=auth)
             assert missing_snapshot.status_code == 404
             task = await client.post(
-                "/v1/tasks", headers=write_headers("task"),
+                "/v1/tasks",
+                headers=write_headers("task"),
                 json={"objective": "open world research", "acceptance_criteria": ["evidence"]},
             )
             task_id = task.json()["task_id"]
-            run = await client.post(
-                f"/v1/tasks/{task_id}/runs", headers=write_headers("run")
-            )
+            run = await client.post(f"/v1/tasks/{task_id}/runs", headers=write_headers("run"))
             run_id = run.json()["run_id"]
             plan_payload = {
                 "registry_snapshot_id": snapshot_id,
                 "task": {
                     "required_capabilities": [capability_id],
-                    "required_resources": ["query"], "outputs": ["evidence"],
+                    "required_resources": ["query"],
+                    "outputs": ["evidence"],
                 },
             }
             plan = await client.post(
-                f"/v1/runs/{run_id}/capability-plans", headers=write_headers("plan"),
+                f"/v1/runs/{run_id}/capability-plans",
+                headers=write_headers("plan"),
                 json=plan_payload,
             )
             assert plan.status_code == 201, plan.text
             assert plan.json()["novelty"] == "COMPOSABLE"
             assert plan.json()["nodes"][0]["provider_id"] == provider_id
             repeated_plan = await client.post(
-                f"/v1/runs/{run_id}/capability-plans", headers=write_headers("plan-replay"),
+                f"/v1/runs/{run_id}/capability-plans",
+                headers=write_headers("plan-replay"),
                 json=plan_payload,
             )
             assert repeated_plan.json()["plan_id"] == plan.json()["plan_id"]
 
             instance_payload = {
-                "provider_id": provider_id, "provider_version": "1.0",
+                "provider_id": provider_id,
+                "provider_version": "1.0",
                 "runtime_snapshot_ref": f"registry://{snapshot_id}",
                 "scope_ref": f"run://{run_id}",
             }
             invalid_provider = await client.post(
-                "/v1/provider-instances", headers=write_headers("provider-invalid-ref"),
+                "/v1/provider-instances",
+                headers=write_headers("provider-invalid-ref"),
                 json={**instance_payload, "runtime_snapshot_ref": f"registry://{uuid4()}"},
             )
             assert invalid_provider.status_code == 409
             provider_instance = await client.post(
-                "/v1/provider-instances", headers=write_headers("provider"),
+                "/v1/provider-instances",
+                headers=write_headers("provider"),
                 json=instance_payload,
             )
             assert provider_instance.status_code == 201, provider_instance.text
             provider_instance_id = provider_instance.json()["provider_instance_id"]
             duplicate_instance = await client.post(
-                "/v1/provider-instances", headers=write_headers("provider-stale"),
+                "/v1/provider-instances",
+                headers=write_headers("provider-stale"),
                 json=provider_instance.json(),
             )
             assert duplicate_instance.status_code == 409
@@ -1044,7 +1152,8 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
             ):
                 response = await client.post(
                     f"/v1/provider-instances/{provider_instance_id}/commands",
-                    headers=write_headers("provider-command"), json=command,
+                    headers=write_headers("provider-command"),
+                    json=command,
                 )
                 assert response.status_code == 200, response.text
             assert response.json()["state"] == "STOPPED"
@@ -1059,7 +1168,8 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
                 f"/v1/runs/{run_id}/temporary-capabilities",
                 headers=write_headers("temporary-mismatch"),
                 json={
-                    "run_id": str(uuid4()), "capability_id": "temporary.parser",
+                    "run_id": str(uuid4()),
+                    "capability_id": "temporary.parser",
                     "purpose": "wrong run",
                 },
             )
@@ -1068,8 +1178,10 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
                 f"/v1/runs/{run_id}/temporary-capabilities",
                 headers=write_headers("temporary-permission"),
                 json={
-                    "run_id": run_id, "capability_id": "temporary.parser",
-                    "purpose": "unsafe permission", "permissions": ["network.write"],
+                    "run_id": run_id,
+                    "capability_id": "temporary.parser",
+                    "purpose": "unsafe permission",
+                    "permissions": ["network.write"],
                 },
             )
             assert expanded_temporary.status_code == 409
@@ -1078,10 +1190,10 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
                 f"/v1/runs/{run_id}/temporary-capabilities",
                 headers=write_headers("temporary"),
                 json={
-                    "run_id": run_id, "capability_id": "temporary.parser",
-                    "purpose": "parse one local format", "verification": [
-                        "test", "lint", "secret_scan"
-                    ],
+                    "run_id": run_id,
+                    "capability_id": "temporary.parser",
+                    "purpose": "parse one local format",
+                    "verification": ["test", "lint", "secret_scan"],
                 },
             )
             assert temporary.status_code == 201, temporary.text
@@ -1109,12 +1221,11 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
                 },
             )
             assert repeated_verification.status_code == 200
-            assert repeated_verification.json()["capability_token"] == (
-                verified.json()["capability_token"]
+            assert (
+                repeated_verification.json()["capability_token"]
+                == (verified.json()["capability_token"])
             )
-            token_hash = hashlib.sha256(
-                verified.json()["capability_token"].encode()
-            ).hexdigest()
+            token_hash = hashlib.sha256(verified.json()["capability_token"].encode()).hexdigest()
             assert verified.json()["grant"]["token_hash"] == token_hash
 
         admin_check = await asyncpg.connect(ADMIN_DSN)
@@ -1135,8 +1246,11 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
                 await foreign.execute("SET LOCAL app.tenant_id = 'tenant-b'")
                 await foreign.execute("SET LOCAL app.project_id = 'project-b'")
                 for table in (
-                    "capability_definitions", "registry_snapshots", "capability_plans",
-                    "provider_instances", "temporary_capabilities",
+                    "capability_definitions",
+                    "registry_snapshots",
+                    "capability_plans",
+                    "provider_instances",
+                    "temporary_capabilities",
                 ):
                     assert await foreign.fetchval(f"SELECT count(*) FROM {table}") == 0
         finally:
@@ -1168,19 +1282,41 @@ async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> N
 async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
     now = datetime.now(UTC)
     scopes = [
-        "task.create", "run.create", "capability.register", "capability.transition",
-        "capability.bind", "registry.snapshot", "capability.plan", "sop.mine", "sop.read",
+        "task.create",
+        "run.create",
+        "capability.register",
+        "capability.transition",
+        "capability.bind",
+        "registry.snapshot",
+        "capability.plan",
+        "sop.mine",
+        "sop.read",
         "sop.replay",
-        "sop.transition", "sop.deploy", "sop.select", "sop.drift", "sop.execute",
+        "sop.transition",
+        "sop.deploy",
+        "sop.select",
+        "sop.drift",
+        "sop.execute",
         "sop.rollback",
     ]
-    token = jwt.encode({
-        "iss": settings.jwt_issuer, "aud": settings.jwt_audience, "sub": "m5-owner",
-        "tenant_id": "tenant-a", "project_id": "project-a", "iat": now, "nbf": now,
-        "exp": now + timedelta(minutes=10), "roles": ["sop-owner"], "scopes": scopes,
-        "policy_version": settings.policy_version,
-        "data_policy": {"max_classification": "internal"},
-    }, settings.jwt_signing_key, algorithm=settings.jwt_algorithm)
+    token = jwt.encode(
+        {
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
+            "sub": "m5-owner",
+            "tenant_id": "tenant-a",
+            "project_id": "project-a",
+            "iat": now,
+            "nbf": now,
+            "exp": now + timedelta(minutes=10),
+            "roles": ["sop-owner"],
+            "scopes": scopes,
+            "policy_version": settings.policy_version,
+            "data_policy": {"max_classification": "internal"},
+        },
+        settings.jwt_signing_key,
+        algorithm=settings.jwt_algorithm,
+    )
     auth = {"Authorization": f"Bearer {token}"}
     from agentos_next.config import get_settings as settings_dependency
 
@@ -1200,53 +1336,78 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             spec = {
-                "capability_id": capability_id, "version": "1", "accepts": ["input"],
-                "produces": ["report"], "effect_class": "R0", "risk": "low",
-                "status": "PROTOTYPE", "policy_version": settings.policy_version,
+                "capability_id": capability_id,
+                "version": "1",
+                "accepts": ["input"],
+                "produces": ["report"],
+                "effect_class": "R0",
+                "risk": "low",
+                "status": "PROTOTYPE",
+                "policy_version": settings.policy_version,
             }
-            assert (await client.post(
-                "/v1/capabilities", headers=headers(f"m5-cap-{uuid4()}"), json=spec,
-            )).status_code == 201
+            assert (
+                await client.post(
+                    "/v1/capabilities",
+                    headers=headers(f"m5-cap-{uuid4()}"),
+                    json=spec,
+                )
+            ).status_code == 201
             for target in (
-                "CANDIDATE", "CONTRACT_TESTED", "SECURITY_REVIEWED", "APPROVED", "ACTIVE",
+                "CANDIDATE",
+                "CONTRACT_TESTED",
+                "SECURITY_REVIEWED",
+                "APPROVED",
+                "ACTIVE",
             ):
                 response = await client.post(
                     f"/v1/capabilities/{capability_id}/versions/1/transitions",
-                    headers=headers(f"m5-cap-transition-{uuid4()}"), json={"target": target},
+                    headers=headers(f"m5-cap-transition-{uuid4()}"),
+                    json={"target": target},
                 )
                 assert response.status_code == 200, response.text
-            assert (await client.post(
-                "/v1/capability-bindings", headers=headers(f"m5-bind-{uuid4()}"),
-                json={
-                    "provider_id": provider_id, "provider_version": "1",
-                    "capability_id": capability_id, "capability_version": "1",
-                    "supported_effects": ["R0"], "requires_sandbox": False,
-                    "max_concurrency": 1,
-                },
-            )).status_code == 201
+            assert (
+                await client.post(
+                    "/v1/capability-bindings",
+                    headers=headers(f"m5-bind-{uuid4()}"),
+                    json={
+                        "provider_id": provider_id,
+                        "provider_version": "1",
+                        "capability_id": capability_id,
+                        "capability_version": "1",
+                        "supported_effects": ["R0"],
+                        "requires_sandbox": False,
+                        "max_concurrency": 1,
+                    },
+                )
+            ).status_code == 201
             snapshot_response = await client.post(
-                "/v1/registry-snapshots", headers=headers(f"m5-snapshot-{uuid4()}"),
+                "/v1/registry-snapshots",
+                headers=headers(f"m5-snapshot-{uuid4()}"),
                 json={"version": f"m5-{uuid4()}"},
             )
             snapshot_id = snapshot_response.json()["snapshot_id"]
             samples = []
             for index in range(3):
                 task = await client.post(
-                    "/v1/tasks", headers=headers(f"m5-task-{uuid4()}"),
+                    "/v1/tasks",
+                    headers=headers(f"m5-task-{uuid4()}"),
                     json={"objective": f"daily report sample {index}"},
                 )
                 task_id = UUID(task.json()["task_id"])
                 task_ids.append(task_id)
                 run = await client.post(
-                    f"/v1/tasks/{task_id}/runs", headers=headers(f"m5-run-{uuid4()}"),
+                    f"/v1/tasks/{task_id}/runs",
+                    headers=headers(f"m5-run-{uuid4()}"),
                 )
                 plan = await client.post(
                     f"/v1/runs/{run.json()['run_id']}/capability-plans",
-                    headers=headers(f"m5-plan-{uuid4()}"), json={
+                    headers=headers(f"m5-plan-{uuid4()}"),
+                    json={
                         "registry_snapshot_id": snapshot_id,
                         "task": {
                             "required_capabilities": [capability_id],
-                            "required_resources": ["input"], "outputs": ["report"],
+                            "required_resources": ["input"],
+                            "outputs": ["report"],
                         },
                     },
                 )
@@ -1259,19 +1420,29 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
                         "INSERT INTO artifacts "
                         "(tenant_id, project_id, artifact_id, object_key, media_type, size, "
                         "sha256, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-                        "tenant-a", "project-a", verification_artifact_id,
+                        "tenant-a",
+                        "project-a",
+                        verification_artifact_id,
                         f"tenants/tenant-a/projects/project-a/artifacts/{verification_artifact_id}",
-                        "application/json", 2, "0" * 64, datetime.now(UTC),
+                        "application/json",
+                        2,
+                        "0" * 64,
+                        datetime.now(UTC),
                     )
                 finally:
                     await artifact_admin.close()
-                samples.append({
-                    "run_id": run.json()["run_id"], "capability_path": [capability_id],
-                    "permissions": [], "outputs": ["report"], "successful": True,
-                    "verification_passed": True,
-                    "verification_artifact_ids": [str(verification_artifact_id)],
-                    "cost_units": 1,
-                })
+                samples.append(
+                    {
+                        "run_id": run.json()["run_id"],
+                        "capability_path": [capability_id],
+                        "permissions": [],
+                        "outputs": ["report"],
+                        "successful": True,
+                        "verification_passed": True,
+                        "verification_artifact_ids": [str(verification_artifact_id)],
+                        "cost_units": 1,
+                    }
+                )
             admin_runs = await asyncpg.connect(ADMIN_DSN)
             try:
                 for sample in samples:
@@ -1287,10 +1458,14 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
                 "verification_artifact_ids": [str(uuid4())],
             }
             missing_evidence = await client.post(
-                "/v1/sop-candidates/mine", headers=headers("m5-mine-missing-evidence"),
+                "/v1/sop-candidates/mine",
+                headers=headers("m5-mine-missing-evidence"),
                 json={
-                    "sop_id": f"{sop_id}-invalid", "version": "1", "owner": "m5-owner",
-                    "trigger": {}, "samples": missing_evidence_samples,
+                    "sop_id": f"{sop_id}-invalid",
+                    "version": "1",
+                    "owner": "m5-owner",
+                    "trigger": {},
+                    "samples": missing_evidence_samples,
                     "verification": ["report_schema"],
                     "registry_snapshot_id": snapshot_id,
                 },
@@ -1298,10 +1473,14 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
             assert missing_evidence.status_code == 409
             assert missing_evidence.json()["detail"] == "sop_verification_artifact_not_found"
             mine = await client.post(
-                "/v1/sop-candidates/mine", headers=headers("m5-mine"),
+                "/v1/sop-candidates/mine",
+                headers=headers("m5-mine"),
                 json={
-                    "sop_id": sop_id, "version": "1", "owner": "m5-owner",
-                    "trigger": {"intent_patterns": ["daily report"]}, "samples": samples,
+                    "sop_id": sop_id,
+                    "version": "1",
+                    "owner": "m5-owner",
+                    "trigger": {"intent_patterns": ["daily report"]},
+                    "samples": samples,
                     "verification": ["report_schema"],
                     "registry_snapshot_id": snapshot_id,
                 },
@@ -1311,7 +1490,8 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
             assert mine.json()["sop"]["status"] == "CANDIDATE"
             replay = await client.post(
                 f"/v1/sop-candidates/{candidate_id}/replays",
-                headers=headers("m5-replay"), json={"samples": samples},
+                headers=headers("m5-replay"),
+                json={"samples": samples},
             )
             assert replay.status_code == 201, replay.text
             replay_id = replay.json()["replay_id"]
@@ -1325,23 +1505,34 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
 
             approval_key = f"m5-owner-approve-{test_nonce}"
             context = context_from_jwt(
-                token, settings, request_id="m5-approval", trace_id="m5-approval",
+                token,
+                settings,
+                request_id="m5-approval",
+                trace_id="m5-approval",
             )
             current_sop = SOPDefinition.model_validate(passed.json())
             replay_report = SOPReplayReport.model_validate(replay.json())
             grant = ApprovalGrant(
-                tenant_id=context.tenant_id, project_id=context.project_id,
+                tenant_id=context.tenant_id,
+                project_id=context.project_id,
                 action_hash=sop_approval_hash(
-                    context, current_sop, replay_report, SOPStatus.APPROVED, approval_key,
+                    context,
+                    current_sop,
+                    replay_report,
+                    SOPStatus.APPROVED,
+                    approval_key,
                 ),
-                approved_by="m5-owner", expires_at=datetime.now(UTC) + timedelta(minutes=5),
+                approved_by="m5-owner",
+                expires_at=datetime.now(UTC) + timedelta(minutes=5),
             )
             async with SessionFactory(info={"security_context": context}) as session:
                 await persist_approval(session, context, grant)
             approved = await client.post(
                 f"/v1/sops/{sop_id}/versions/1/transitions",
-                headers={**auth, "Idempotency-Key": approval_key}, json={
-                    "target": "APPROVED", "replay_report_id": replay_id,
+                headers={**auth, "Idempotency-Key": approval_key},
+                json={
+                    "target": "APPROVED",
+                    "replay_report_id": replay_id,
                     "approval_id": str(grant.approval_id),
                 },
             )
@@ -1361,15 +1552,18 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
             assert duplicate_deployment.status_code == 409
             terminal_selection = await client.post(
                 f"/v1/runs/{samples[0]['run_id']}/sop-selection",
-                headers=headers("m5-terminal-select"), json={
-                    "sop_id": sop_id, "sop_version": "1",
+                headers=headers("m5-terminal-select"),
+                json={
+                    "sop_id": sop_id,
+                    "sop_version": "1",
                     "deployment_id": deployment_id,
                     "registry_snapshot_id": snapshot_id,
                 },
             )
             assert terminal_selection.status_code == 409
             live_task = await client.post(
-                "/v1/tasks", headers=headers(f"m5-live-task-{uuid4()}"),
+                "/v1/tasks",
+                headers=headers(f"m5-live-task-{uuid4()}"),
                 json={"objective": "current daily report"},
             )
             live_task_id = UUID(live_task.json()["task_id"])
@@ -1381,8 +1575,10 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
             live_run_id = live_run.json()["run_id"]
             selection = await client.post(
                 f"/v1/runs/{live_run_id}/sop-selection",
-                headers=headers("m5-select"), json={
-                    "sop_id": sop_id, "sop_version": "1",
+                headers=headers("m5-select"),
+                json={
+                    "sop_id": sop_id,
+                    "sop_version": "1",
                     "deployment_id": deployment_id,
                     "registry_snapshot_id": snapshot_id,
                 },
@@ -1391,15 +1587,19 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
             assert selection.json()["selected"] is True
             invalid_outcome = await client.post(
                 f"/v1/sop-executions/{selection.json()['execution_id']}/outcome",
-                headers=headers("m5-execution-invalid-steps"), json={
-                    "actual_steps": ["unknown-step"], "outcome": "SUCCEEDED",
+                headers=headers("m5-execution-invalid-steps"),
+                json={
+                    "actual_steps": ["unknown-step"],
+                    "outcome": "SUCCEEDED",
                 },
             )
             assert invalid_outcome.status_code == 409
             completed = await client.post(
                 f"/v1/sop-executions/{selection.json()['execution_id']}/outcome",
-                headers=headers("m5-execution-outcome"), json={
-                    "actual_steps": ["step-1"], "outcome": "SUCCEEDED",
+                headers=headers("m5-execution-outcome"),
+                json={
+                    "actual_steps": ["step-1"],
+                    "outcome": "SUCCEEDED",
                 },
             )
             assert completed.status_code == 200, completed.text
@@ -1420,14 +1620,16 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
                 f"/v1/sops/{sop_id}/versions/1/transitions",
                 headers=headers("m5-active"),
                 json={
-                    "target": "ACTIVE", "deployment_id": deployment_id,
+                    "target": "ACTIVE",
+                    "deployment_id": deployment_id,
                     "drift_id": drift.json()["drift_id"],
                 },
             )
             assert activated.status_code == 200, activated.text
             rollback = await client.post(
                 f"/v1/sop-deployments/{deployment_id}/rollback",
-                headers=headers("m5-rollback"), json={"reason": "canary regression"},
+                headers=headers("m5-rollback"),
+                json={"reason": "canary regression"},
             )
             assert rollback.status_code == 200, rollback.text
             assert rollback.json()["status"] == "ROLLED_BACK"
@@ -1438,8 +1640,12 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
                 await foreign.execute("SET LOCAL app.tenant_id = 'tenant-b'")
                 await foreign.execute("SET LOCAL app.project_id = 'project-b'")
                 for table in (
-                    "sop_definitions", "sop_candidates", "sop_replay_reports",
-                    "sop_deployments", "sop_executions", "sop_drift_events",
+                    "sop_definitions",
+                    "sop_candidates",
+                    "sop_replay_reports",
+                    "sop_deployments",
+                    "sop_executions",
+                    "sop_drift_events",
                 ):
                     assert await foreign.fetchval(f"SELECT count(*) FROM {table}") == 0
         finally:
@@ -1453,7 +1659,8 @@ async def test_m5_sop_mine_replay_approve_canary_revoke(settings) -> None:
         await admin.execute("DELETE FROM sop_deployments WHERE sop_id = $1", sop_id)
         await admin.execute(
             "DELETE FROM sop_replay_reports WHERE candidate_id IN "
-            "(SELECT candidate_id FROM sop_candidates WHERE sop_id = $1)", sop_id
+            "(SELECT candidate_id FROM sop_candidates WHERE sop_id = $1)",
+            sop_id,
         )
         await admin.execute("DELETE FROM sop_candidates WHERE sop_id = $1", sop_id)
         await admin.execute("DELETE FROM sop_definitions WHERE sop_id = $1", sop_id)

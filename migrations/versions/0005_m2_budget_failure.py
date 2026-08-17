@@ -23,7 +23,8 @@ def tenant_columns() -> list[sa.Column]:
 
 def upgrade() -> None:
     op.create_table(
-        "budget_accounts", *tenant_columns(),
+        "budget_accounts",
+        *tenant_columns(),
         sa.Column("run_id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column("remaining_actions", sa.Integer(), nullable=False),
         sa.Column("remaining_agents", sa.Integer(), nullable=False),
@@ -31,7 +32,8 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_table(
-        "budget_reservations", *tenant_columns(),
+        "budget_reservations",
+        *tenant_columns(),
         sa.Column("reservation_id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column("run_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("state_revision", sa.Integer(), nullable=False),
@@ -42,7 +44,8 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_table(
-        "failure_signals", *tenant_columns(),
+        "failure_signals",
+        *tenant_columns(),
         sa.Column("failure_id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column("run_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("state_revision", sa.Integer(), nullable=False),

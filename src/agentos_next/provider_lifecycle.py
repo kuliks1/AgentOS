@@ -7,12 +7,13 @@ class ProviderLifecycleError(RuntimeError):
 
 TRANSITIONS = {
     ProviderState.REGISTERED: {ProviderState.STARTING, ProviderState.QUARANTINED},
-    ProviderState.STARTING: {ProviderState.ACTIVE, ProviderState.FAILED,
-                             ProviderState.QUARANTINED},
-    ProviderState.ACTIVE: {ProviderState.DRAINING, ProviderState.FAILED,
-                           ProviderState.QUARANTINED},
-    ProviderState.DRAINING: {ProviderState.STOPPING, ProviderState.FAILED,
-                             ProviderState.QUARANTINED},
+    ProviderState.STARTING: {ProviderState.ACTIVE, ProviderState.FAILED, ProviderState.QUARANTINED},
+    ProviderState.ACTIVE: {ProviderState.DRAINING, ProviderState.FAILED, ProviderState.QUARANTINED},
+    ProviderState.DRAINING: {
+        ProviderState.STOPPING,
+        ProviderState.FAILED,
+        ProviderState.QUARANTINED,
+    },
     ProviderState.STOPPING: {ProviderState.STOPPED, ProviderState.FAILED},
     ProviderState.FAILED: {ProviderState.QUARANTINED, ProviderState.STOPPING},
     ProviderState.QUARANTINED: {ProviderState.STOPPING},
@@ -40,18 +41,22 @@ def commit_consumer(instance: ProviderInstance, consumer_ref: str) -> ProviderIn
         raise ProviderLifecycleError("provider_not_accepting_consumers")
     if consumer_ref in instance.committed_consumers:
         return instance
-    return instance.model_copy(update={
-        "committed_consumers": (*instance.committed_consumers, consumer_ref),
-        "generation": instance.generation + 1,
-    })
+    return instance.model_copy(
+        update={
+            "committed_consumers": (*instance.committed_consumers, consumer_ref),
+            "generation": instance.generation + 1,
+        }
+    )
 
 
 def release_consumer(instance: ProviderInstance, consumer_ref: str) -> ProviderInstance:
     if consumer_ref not in instance.committed_consumers:
         raise ProviderLifecycleError("provider_consumer_not_found")
-    return instance.model_copy(update={
-        "committed_consumers": tuple(
-            item for item in instance.committed_consumers if item != consumer_ref
-        ),
-        "generation": instance.generation + 1,
-    })
+    return instance.model_copy(
+        update={
+            "committed_consumers": tuple(
+                item for item in instance.committed_consumers if item != consumer_ref
+            ),
+            "generation": instance.generation + 1,
+        }
+    )

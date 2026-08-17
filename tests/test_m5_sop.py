@@ -35,14 +35,22 @@ def snapshot(policy_version: str) -> RegistrySnapshot:
     entries = []
     for capability_id in ("research", "summarize"):
         capability = CapabilitySpec(
-            capability_id=capability_id, version="1", accepts={"input"},
-            produces={"output"}, effect_class=EffectClass.R0_PURE, risk="low",
-            status=CapabilityStatus.ACTIVE, policy_version=policy_version,
+            capability_id=capability_id,
+            version="1",
+            accepts={"input"},
+            produces={"output"},
+            effect_class=EffectClass.R0_PURE,
+            risk="low",
+            status=CapabilityStatus.ACTIVE,
+            policy_version=policy_version,
         )
         binding = ProviderBinding(
-            provider_id=f"{capability_id}-provider", provider_version="1",
-            capability_id=capability_id, capability_version="1",
-            supported_effects={EffectClass.R0_PURE}, requires_sandbox=False,
+            provider_id=f"{capability_id}-provider",
+            provider_version="1",
+            capability_id=capability_id,
+            capability_version="1",
+            supported_effects={EffectClass.R0_PURE},
+            requires_sandbox=False,
             max_concurrency=1,
         )
         entries.append(RegistryEntry(capability=capability, providers=(binding,)))
@@ -52,8 +60,12 @@ def snapshot(policy_version: str) -> RegistrySnapshot:
 def samples(path=("research", "summarize"), *, count=3):
     return tuple(
         RunPatternSample(
-            run_id=uuid4(), capability_path=path, permissions={"web.read"},
-            outputs={"report"}, successful=True, verification_passed=True,
+            run_id=uuid4(),
+            capability_path=path,
+            permissions={"web.read"},
+            outputs={"report"},
+            successful=True,
+            verification_passed=True,
             verification_artifact_ids=(uuid4(),),
             cost_units=2,
         )
@@ -64,15 +76,20 @@ def samples(path=("research", "summarize"), *, count=3):
 def test_mine_replay_drift_and_canary_are_deterministic(context) -> None:
     registry = snapshot(context.policy_version)
     request = SOPMineRequest(
-        sop_id="daily-report", version="1", owner="research-team",
-        trigger=SOPTrigger(intent_patterns=("daily report",)), samples=samples(),
-        verification=("evidence_coverage",), rollback=("retract",),
+        sop_id="daily-report",
+        version="1",
+        owner="research-team",
+        trigger=SOPTrigger(intent_patterns=("daily report",)),
+        samples=samples(),
+        verification=("evidence_coverage",),
+        rollback=("retract",),
         registry_snapshot_id=registry.snapshot_id,
     )
     candidate = mine_sop_candidate(request, registry)
     assert candidate.sop.status is SOPStatus.CANDIDATE
     assert [step.capability_id for step in candidate.sop.steps] == [
-        "research", "summarize",
+        "research",
+        "summarize",
     ]
     assert candidate.path_stability == 1
     report = replay_sop(candidate, request.samples, registry)
@@ -90,39 +107,67 @@ def test_mine_replay_drift_and_canary_are_deterministic(context) -> None:
 def test_miner_rejects_unstable_or_insufficient_history(context) -> None:
     registry = snapshot(context.policy_version)
     with pytest.raises(SOPValidationError, match="insufficient"):
-        mine_sop_candidate(SOPMineRequest(
-            sop_id="x", version="1", owner="o", trigger=SOPTrigger(),
-            samples=(
-                *samples(count=2),
-                RunPatternSample(
-                    run_id=uuid4(), capability_path=("research",), successful=False,
-                    verification_passed=False, verification_artifact_ids=(uuid4(),),
+        mine_sop_candidate(
+            SOPMineRequest(
+                sop_id="x",
+                version="1",
+                owner="o",
+                trigger=SOPTrigger(),
+                samples=(
+                    *samples(count=2),
+                    RunPatternSample(
+                        run_id=uuid4(),
+                        capability_path=("research",),
+                        successful=False,
+                        verification_passed=False,
+                        verification_artifact_ids=(uuid4(),),
+                    ),
                 ),
-            ), verification=("test",), registry_snapshot_id=registry.snapshot_id,
-        ), registry)
+                verification=("test",),
+                registry_snapshot_id=registry.snapshot_id,
+            ),
+            registry,
+        )
     unstable = (
         *samples(("research", "summarize"), count=3),
         *samples(("summarize", "research"), count=2),
     )
     with pytest.raises(SOPValidationError, match="not_stable"):
-        mine_sop_candidate(SOPMineRequest(
-            sop_id="x", version="1", owner="o", trigger=SOPTrigger(), samples=unstable,
-            verification=("test",), registry_snapshot_id=registry.snapshot_id,
-        ), registry)
+        mine_sop_candidate(
+            SOPMineRequest(
+                sop_id="x",
+                version="1",
+                owner="o",
+                trigger=SOPTrigger(),
+                samples=unstable,
+                verification=("test",),
+                registry_snapshot_id=registry.snapshot_id,
+            ),
+            registry,
+        )
 
 
 def test_replay_rejects_permission_expansion(context) -> None:
     registry = snapshot(context.policy_version)
     request = SOPMineRequest(
-        sop_id="x", version="1", owner="o", trigger=SOPTrigger(), samples=samples(),
-        verification=("test",), registry_snapshot_id=registry.snapshot_id,
+        sop_id="x",
+        version="1",
+        owner="o",
+        trigger=SOPTrigger(),
+        samples=samples(),
+        verification=("test",),
+        registry_snapshot_id=registry.snapshot_id,
     )
     candidate = mine_sop_candidate(request, registry)
-    expanded = candidate.model_copy(update={
-        "sop": candidate.sop.model_copy(update={
-            "permissions": frozenset({"web.read", "channel.write"}),
-        }),
-    })
+    expanded = candidate.model_copy(
+        update={
+            "sop": candidate.sop.model_copy(
+                update={
+                    "permissions": frozenset({"web.read", "channel.write"}),
+                }
+            ),
+        }
+    )
     report = replay_sop(expanded, request.samples, registry)
     assert report.outcome is ReplayOutcome.FAILED
     assert report.permission_expansion == {"channel.write"}
@@ -131,18 +176,26 @@ def test_replay_rejects_permission_expansion(context) -> None:
 def test_sop_contract_rejects_dependency_cycle(context) -> None:
     with pytest.raises(ValueError, match="sop_dependency_cycle"):
         SOPDefinition(
-            sop_id="cycle", version="1", owner="owner", trigger=SOPTrigger(),
+            sop_id="cycle",
+            version="1",
+            owner="owner",
+            trigger=SOPTrigger(),
             steps=(
                 SOPStep(
-                    step_id="a", capability_id="research", capability_version="1",
+                    step_id="a",
+                    capability_id="research",
+                    capability_version="1",
                     depends_on=("b",),
                 ),
                 SOPStep(
-                    step_id="b", capability_id="summarize", capability_version="1",
+                    step_id="b",
+                    capability_id="summarize",
+                    capability_version="1",
                     depends_on=("a",),
                 ),
             ),
-            verification=("test",), policy_version=context.policy_version,
+            verification=("test",),
+            policy_version=context.policy_version,
             registry_snapshot_id=uuid4(),
         )
 
@@ -152,13 +205,21 @@ def test_sample_reuse_and_replay_shrinking_are_rejected(context) -> None:
     repeated = samples(count=1)[0]
     with pytest.raises(ValueError, match="duplicate_sop_sample_run"):
         SOPMineRequest(
-            sop_id="duplicate", version="1", owner=context.actor.id,
-            trigger=SOPTrigger(), samples=(repeated, repeated, repeated),
-            verification=("test",), registry_snapshot_id=registry.snapshot_id,
+            sop_id="duplicate",
+            version="1",
+            owner=context.actor.id,
+            trigger=SOPTrigger(),
+            samples=(repeated, repeated, repeated),
+            verification=("test",),
+            registry_snapshot_id=registry.snapshot_id,
         )
     request = SOPMineRequest(
-        sop_id="complete", version="1", owner=context.actor.id,
-        trigger=SOPTrigger(), samples=samples(), verification=("test",),
+        sop_id="complete",
+        version="1",
+        owner=context.actor.id,
+        trigger=SOPTrigger(),
+        samples=samples(),
+        verification=("test",),
         registry_snapshot_id=registry.snapshot_id,
     )
     candidate = mine_sop_candidate(request, registry)
@@ -169,15 +230,20 @@ def test_sample_reuse_and_replay_shrinking_are_rejected(context) -> None:
         replay_sop(candidate, replacement, registry)
     with pytest.raises(SOPValidationError, match="snapshot_mismatch"):
         mine_sop_candidate(
-            request.model_copy(update={"registry_snapshot_id": uuid4()}), registry,
+            request.model_copy(update={"registry_snapshot_id": uuid4()}),
+            registry,
         )
 
 
 def test_sop_inputs_are_strictly_typed(context) -> None:
     registry = snapshot(context.policy_version)
     request = SOPMineRequest(
-        sop_id="typed", version="1", owner=context.actor.id, trigger=SOPTrigger(),
-        samples=samples(), verification=("test",),
+        sop_id="typed",
+        version="1",
+        owner=context.actor.id,
+        trigger=SOPTrigger(),
+        samples=samples(),
+        verification=("test",),
         registry_snapshot_id=registry.snapshot_id,
     )
     sop = mine_sop_candidate(request, registry).sop.model_copy(

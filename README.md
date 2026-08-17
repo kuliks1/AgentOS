@@ -1,6 +1,6 @@
-# AgentOS Next — M5 Governed SOP and Procedural Memory Foundation
+# AgentOS Next — M7.3 Safe Persona Rendering
 
-This repository implements the M0-M5 trusted baseline for AgentOS Next v1.4:
+This repository implements the M0-M7.3 trusted baseline for AgentOS Next v1.4:
 
 - tenant-derived security context and fail-closed enforcement;
 - versioned Task, Run, Artifact, Audit, and Runtime Event contracts;
@@ -23,9 +23,31 @@ This repository implements the M0-M5 trusted baseline for AgentOS Next v1.4:
 - historical Capability-path replay, permission-expansion checks, and drift gates;
 - action-bound one-shot owner approval, deterministic canary selection, activation gates,
   execution outcomes, revocation, and rollback propagation.
+- immutable, policy-bound Verification Plans with required and optional deterministic gates;
+- append-only Gate Results bound to declared plans and tenant-owned evidence Artifacts;
+- structured Findings whose high/critical severity is always release-blocking;
+- fail-closed Verification Summaries requiring every mandatory Gate to pass.
+- risk/change-driven Verification Routing with a server-owned Gate catalog;
+- monotonic re-routing that can add mandatory Gates but never remove prior requirements;
+- immutable routing decisions bound to input, policy, predecessor, and compiled Plan hashes.
+- deterministic minimum-team dispatch for QA, Security, IAM, and Privacy Specialists;
+- immutable, plan/route-bound assignments with server-owned advisory-only profiles;
+- category-constrained Specialist submissions converted into governed Findings.
+- executable Prompt Injection, cross-tenant, Gate/policy tampering, Specialist escalation,
+  and Finding suppression attack cases;
+- fail-closed adversarial assessments and immutable, tenant-scoped matrix reports.
+- immutable Evidence Reports with key/supporting Claim classification;
+- tenant-owned Artifact citations and explicit limitations for uncertain supporting Claims;
+- deterministic Verification Summary gates before report verification and publication.
+- SOP-bound, IANA-timezone Daily Schedules with bounded missed-window Backfill;
+- deterministic occurrence idempotency and database-enforced single active claim;
+- explicit FORBID, QUEUE, or SKIP overlap handling and tenant-owned Run completion.
+- versioned Personality Packs and two-stage grounded-content/persona rendering;
+- hash-locked fact, evidence, code, action, risk, and approval blocks;
+- deterministic Serious Mode with mandatory `humor=0` for sensitive scenarios.
 
-M5 still excludes specialist-agent teams, learned routing, and general production external
-writes. See `docs/m5/VALIDATION_REPORT.md`.
+M7 is complete: Evidence-first reports, governed Schedule/Backfill, and safe Persona/Serious
+Mode are implemented. See `docs/m7/VALIDATION_REPORT.md`.
 
 ## Quick start
 

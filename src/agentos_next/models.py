@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -203,10 +203,12 @@ class ContextSnapshotRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "run_id"],
-            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
         ),
-        UniqueConstraint("tenant_id", "project_id", "snapshot_hash",
-                         name="uq_context_snapshot_hash"),
+        UniqueConstraint(
+            "tenant_id", "project_id", "snapshot_hash", name="uq_context_snapshot_hash"
+        ),
     )
 
 
@@ -222,8 +224,9 @@ class MemoryRecordRow(TenantMixin, Base):
     record: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     __table_args__ = (
-        UniqueConstraint("tenant_id", "project_id", "memory_id", "version",
-                         name="uq_memory_version"),
+        UniqueConstraint(
+            "tenant_id", "project_id", "memory_id", "version", name="uq_memory_version"
+        ),
     )
 
 
@@ -249,8 +252,12 @@ class CapabilityBindingRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "capability_id", "capability_version"],
-            ["capability_definitions.tenant_id", "capability_definitions.project_id",
-             "capability_definitions.capability_id", "capability_definitions.version"],
+            [
+                "capability_definitions.tenant_id",
+                "capability_definitions.project_id",
+                "capability_definitions.capability_id",
+                "capability_definitions.version",
+            ],
             ondelete="CASCADE",
         ),
     )
@@ -265,8 +272,9 @@ class RegistrySnapshotRow(TenantMixin, Base):
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     __table_args__ = (
-        UniqueConstraint("tenant_id", "project_id", "snapshot_hash",
-                         name="uq_registry_snapshot_hash"),
+        UniqueConstraint(
+            "tenant_id", "project_id", "snapshot_hash", name="uq_registry_snapshot_hash"
+        ),
     )
 
 
@@ -281,12 +289,17 @@ class CapabilityPlanRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "run_id"],
-            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
         ),
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "registry_snapshot_id"],
-            ["registry_snapshots.tenant_id", "registry_snapshots.project_id",
-             "registry_snapshots.snapshot_id"], ondelete="RESTRICT",
+            [
+                "registry_snapshots.tenant_id",
+                "registry_snapshots.project_id",
+                "registry_snapshots.snapshot_id",
+            ],
+            ondelete="RESTRICT",
         ),
         UniqueConstraint("tenant_id", "project_id", "plan_hash", name="uq_capability_plan_hash"),
     )
@@ -316,7 +329,8 @@ class TemporaryCapabilityRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "run_id"],
-            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
         ),
     )
 
@@ -336,11 +350,16 @@ class SOPDefinitionRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "registry_snapshot_id"],
-            ["registry_snapshots.tenant_id", "registry_snapshots.project_id",
-             "registry_snapshots.snapshot_id"], ondelete="RESTRICT",
+            [
+                "registry_snapshots.tenant_id",
+                "registry_snapshots.project_id",
+                "registry_snapshots.snapshot_id",
+            ],
+            ondelete="RESTRICT",
         ),
-        UniqueConstraint("tenant_id", "project_id", "definition_hash",
-                         name="uq_sop_definition_hash"),
+        UniqueConstraint(
+            "tenant_id", "project_id", "definition_hash", name="uq_sop_definition_hash"
+        ),
     )
 
 
@@ -355,11 +374,15 @@ class SOPCandidateRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "sop_id", "sop_version"],
-            ["sop_definitions.tenant_id", "sop_definitions.project_id",
-             "sop_definitions.sop_id", "sop_definitions.version"], ondelete="CASCADE",
+            [
+                "sop_definitions.tenant_id",
+                "sop_definitions.project_id",
+                "sop_definitions.sop_id",
+                "sop_definitions.version",
+            ],
+            ondelete="CASCADE",
         ),
-        UniqueConstraint("tenant_id", "project_id", "candidate_hash",
-                         name="uq_sop_candidate_hash"),
+        UniqueConstraint("tenant_id", "project_id", "candidate_hash", name="uq_sop_candidate_hash"),
     )
 
 
@@ -375,16 +398,23 @@ class SOPReplayReportRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "candidate_id"],
-            ["sop_candidates.tenant_id", "sop_candidates.project_id",
-             "sop_candidates.candidate_id"], ondelete="CASCADE",
+            [
+                "sop_candidates.tenant_id",
+                "sop_candidates.project_id",
+                "sop_candidates.candidate_id",
+            ],
+            ondelete="CASCADE",
         ),
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "registry_snapshot_id"],
-            ["registry_snapshots.tenant_id", "registry_snapshots.project_id",
-             "registry_snapshots.snapshot_id"], ondelete="RESTRICT",
+            [
+                "registry_snapshots.tenant_id",
+                "registry_snapshots.project_id",
+                "registry_snapshots.snapshot_id",
+            ],
+            ondelete="RESTRICT",
         ),
-        UniqueConstraint("tenant_id", "project_id", "report_hash",
-                         name="uq_sop_replay_hash"),
+        UniqueConstraint("tenant_id", "project_id", "report_hash", name="uq_sop_replay_hash"),
     )
 
 
@@ -401,13 +431,22 @@ class SOPDeploymentRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "sop_id", "sop_version"],
-            ["sop_definitions.tenant_id", "sop_definitions.project_id",
-             "sop_definitions.sop_id", "sop_definitions.version"], ondelete="CASCADE",
+            [
+                "sop_definitions.tenant_id",
+                "sop_definitions.project_id",
+                "sop_definitions.sop_id",
+                "sop_definitions.version",
+            ],
+            ondelete="CASCADE",
         ),
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "replay_report_id"],
-            ["sop_replay_reports.tenant_id", "sop_replay_reports.project_id",
-             "sop_replay_reports.replay_id"], ondelete="RESTRICT",
+            [
+                "sop_replay_reports.tenant_id",
+                "sop_replay_reports.project_id",
+                "sop_replay_reports.replay_id",
+            ],
+            ondelete="RESTRICT",
         ),
     )
 
@@ -424,15 +463,25 @@ class SOPExecutionRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "run_id"],
-            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
         ),
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "deployment_id"],
-            ["sop_deployments.tenant_id", "sop_deployments.project_id",
-             "sop_deployments.deployment_id"], ondelete="RESTRICT",
+            [
+                "sop_deployments.tenant_id",
+                "sop_deployments.project_id",
+                "sop_deployments.deployment_id",
+            ],
+            ondelete="RESTRICT",
         ),
-        UniqueConstraint("tenant_id", "project_id", "run_id", "deployment_id",
-                         name="uq_sop_execution_run_deployment"),
+        UniqueConstraint(
+            "tenant_id",
+            "project_id",
+            "run_id",
+            "deployment_id",
+            name="uq_sop_execution_run_deployment",
+        ),
     )
 
 
@@ -448,13 +497,22 @@ class SOPDriftEventRow(TenantMixin, Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "sop_id", "sop_version"],
-            ["sop_definitions.tenant_id", "sop_definitions.project_id",
-             "sop_definitions.sop_id", "sop_definitions.version"], ondelete="CASCADE",
+            [
+                "sop_definitions.tenant_id",
+                "sop_definitions.project_id",
+                "sop_definitions.sop_id",
+                "sop_definitions.version",
+            ],
+            ondelete="CASCADE",
         ),
         ForeignKeyConstraint(
             ["tenant_id", "project_id", "registry_snapshot_id"],
-            ["registry_snapshots.tenant_id", "registry_snapshots.project_id",
-             "registry_snapshots.snapshot_id"], ondelete="RESTRICT",
+            [
+                "registry_snapshots.tenant_id",
+                "registry_snapshots.project_id",
+                "registry_snapshots.snapshot_id",
+            ],
+            ondelete="RESTRICT",
         ),
     )
 
@@ -517,3 +575,291 @@ class FailureSignalRow(TenantMixin, Base):
     state_revision: Mapped[int] = mapped_column(Integer, nullable=False)
     signal: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class VerificationPlanRow(TenantMixin, Base):
+    __tablename__ = "verification_plans"
+    plan_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    plan_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("tenant_id", "project_id", "plan_hash", name="uq_verification_plan_hash"),
+    )
+
+
+class VerificationGateResultRow(TenantMixin, Base):
+    __tablename__ = "verification_gate_results"
+    result_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    plan_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    gate_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(32), nullable=False)
+    evidence_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "plan_id"],
+            [
+                "verification_plans.tenant_id",
+                "verification_plans.project_id",
+                "verification_plans.plan_id",
+            ],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "tenant_id", "project_id", "plan_id", "gate_id", name="uq_verification_gate_result"
+        ),
+    )
+
+
+class VerificationFindingRow(TenantMixin, Base):
+    __tablename__ = "verification_findings"
+    finding_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    plan_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    gate_result_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    severity: Mapped[str] = mapped_column(String(32), nullable=False)
+    blocking: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    finding: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "plan_id"],
+            [
+                "verification_plans.tenant_id",
+                "verification_plans.project_id",
+                "verification_plans.plan_id",
+            ],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "gate_result_id"],
+            [
+                "verification_gate_results.tenant_id",
+                "verification_gate_results.project_id",
+                "verification_gate_results.result_id",
+            ],
+            ondelete="RESTRICT",
+        ),
+    )
+
+
+class VerificationRoutingDecisionRow(TenantMixin, Base):
+    __tablename__ = "verification_routing_decisions"
+    decision_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    input_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    decision_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    previous_decision_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    decision: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "previous_decision_id"],
+            [
+                "verification_routing_decisions.tenant_id",
+                "verification_routing_decisions.project_id",
+                "verification_routing_decisions.decision_id",
+            ],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint(
+            "tenant_id", "project_id", "decision_hash", name="uq_verification_route_hash"
+        ),
+    )
+
+
+class SpecialistAssignmentRow(TenantMixin, Base):
+    __tablename__ = "specialist_assignments"
+    assignment_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    plan_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    routing_decision_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    specialist: Mapped[str] = mapped_column(String(32), nullable=False)
+    assignment_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    assignment: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "plan_id"],
+            [
+                "verification_plans.tenant_id",
+                "verification_plans.project_id",
+                "verification_plans.plan_id",
+            ],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "routing_decision_id"],
+            [
+                "verification_routing_decisions.tenant_id",
+                "verification_routing_decisions.project_id",
+                "verification_routing_decisions.decision_id",
+            ],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint(
+            "tenant_id", "project_id", "assignment_hash", name="uq_specialist_assignment_hash"
+        ),
+    )
+
+
+class SpecialistSubmissionRow(TenantMixin, Base):
+    __tablename__ = "specialist_submissions"
+    submission_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    assignment_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    submission: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "assignment_id"],
+            [
+                "specialist_assignments.tenant_id",
+                "specialist_assignments.project_id",
+                "specialist_assignments.assignment_id",
+            ],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "tenant_id", "project_id", "assignment_id", name="uq_specialist_submission"
+        ),
+    )
+
+
+class AdversarialReportRow(TenantMixin, Base):
+    __tablename__ = "adversarial_reports"
+    report_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    report_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "tenant_id", "project_id", "report_hash", name="uq_adversarial_report_hash"
+        ),
+    )
+
+
+class EvidenceReportRow(TenantMixin, Base):
+    __tablename__ = "evidence_reports"
+    report_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    verification_plan_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    owner: Mapped[str] = mapped_column(String(255), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    report_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "verification_plan_id"],
+            [
+                "verification_plans.tenant_id",
+                "verification_plans.project_id",
+                "verification_plans.plan_id",
+            ],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("tenant_id", "project_id", "report_hash", name="uq_evidence_report_hash"),
+    )
+
+
+class DailyScheduleRow(TenantMixin, Base):
+    __tablename__ = "daily_schedules"
+    schedule_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    sop_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    sop_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    owner: Mapped[str] = mapped_column(String(255), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    schedule_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    schedule: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "sop_id", "sop_version"],
+            [
+                "sop_definitions.tenant_id",
+                "sop_definitions.project_id",
+                "sop_definitions.sop_id",
+                "sop_definitions.version",
+            ],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("tenant_id", "project_id", "schedule_hash", name="uq_daily_schedule_hash"),
+    )
+
+
+class ScheduleOccurrenceRow(TenantMixin, Base):
+    __tablename__ = "schedule_occurrences"
+    occurrence_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    schedule_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    run_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    occurrence: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "schedule_id"],
+            [
+                "daily_schedules.tenant_id",
+                "daily_schedules.project_id",
+                "daily_schedules.schedule_id",
+            ],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="SET NULL",
+        ),
+        UniqueConstraint(
+            "tenant_id",
+            "project_id",
+            "schedule_id",
+            "scheduled_for",
+            name="uq_schedule_occurrence_window",
+        ),
+        UniqueConstraint(
+            "tenant_id",
+            "project_id",
+            "idempotency_key",
+            name="uq_schedule_occurrence_idempotency",
+        ),
+    )

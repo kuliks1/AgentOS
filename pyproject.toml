@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentos-next"
-version = "0.5.0"
-description = "AgentOS Next v1.4 M5 governed SOP and procedural memory foundation"
+version = "0.7.3"
+description = "AgentOS Next v1.4 M7.3 safe persona rendering and serious mode"
 requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.13,<2",
@@ -19,6 +19,7 @@ dependencies = [
   "sqlalchemy[asyncio]>=2.0.35,<3",
   "asyncpg>=0.29,<1",
   "temporalio>=1.8,<2",
+  "tzdata>=2025.2,<2027",
   "uvicorn[standard]>=0.30,<1",
 ]
 

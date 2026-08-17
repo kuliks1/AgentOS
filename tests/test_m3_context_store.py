@@ -19,19 +19,30 @@ def test_index_filters_scope_before_returning_candidates(context) -> None:
 
 def test_cache_key_is_policy_scope_sensitive_and_revocation_invalidates(context) -> None:
     manifest = compile_context(
-        (candidate("memory://one"),), context, task_id=uuid4(), run_id=uuid4(),
-        state_revision=1, agent_instance="coder", model_policy_version="model/v1",
-        context_policy_version=context.policy_version, budget=ContextBudget(input_tokens=1000),
+        (candidate("memory://one"),),
+        context,
+        task_id=uuid4(),
+        run_id=uuid4(),
+        state_revision=1,
+        agent_instance="coder",
+        model_policy_version="model/v1",
+        context_policy_version=context.policy_version,
+        budget=ContextBudget(input_tokens=1000),
     )
     key = ContextCacheKey(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        policy_version=context.policy_version, sensitivity=Sensitivity.INTERNAL,
-        state_hash="state-1", agent_instance="coder",
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        policy_version=context.policy_version,
+        sensitivity=Sensitivity.INTERNAL,
+        state_hash="state-1",
+        agent_instance="coder",
     )
     cache = TenantContextCache()
     cache.put(key, manifest)
     assert cache.get(key) == manifest
     assert cache.get(ContextCacheKey(**{**key.__dict__, "policy_version": "new-policy"})) is None
-    assert cache.invalidate_refs(context.tenant_id, context.project_id,
-                                 frozenset({"memory://one"})) == 1
+    assert (
+        cache.invalidate_refs(context.tenant_id, context.project_id, frozenset({"memory://one"}))
+        == 1
+    )
     assert cache.get(key) is None

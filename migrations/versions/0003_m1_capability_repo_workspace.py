@@ -34,7 +34,11 @@ def upgrade() -> None:
         sa.Column("pinned_commit", sa.String(64)),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint(
-            "tenant_id", "project_id", "provider", "owner", "name",
+            "tenant_id",
+            "project_id",
+            "provider",
+            "owner",
+            "name",
             name="uq_repository_identity",
         ),
     )

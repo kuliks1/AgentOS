@@ -62,9 +62,7 @@ async def test_issue_to_patch_checks_approval_and_idempotent_publish(
             changes={
                 "solution.py": "def add(a: int, b: int) -> int:\n    return a + b\n",
                 "test_solution.py": (
-                    "from solution import add\n\n"
-                    "def test_add():\n"
-                    "    assert add(2, 3) == 5\n"
+                    "from solution import add\n\ndef test_add():\n    assert add(2, 3) == 5\n"
                 ),
             },
         )
@@ -114,9 +112,7 @@ async def test_issue_to_patch_checks_approval_and_idempotent_publish(
 
     monkeypatch.setattr(publisher, "_complete_durable", crash_before_effect_completion)
     with pytest.raises(RuntimeError, match="injected_crash_after_git_push"):
-        await publisher.publish(
-            action, grant.approval_id, workspace, str(remote), "fix/issue-1"
-        )
+        await publisher.publish(action, grant.approval_id, workspace, str(remote), "fix/issue-1")
     restarted = GitPublisher(
         GuardPipeline((EffectGuard(frozenset({EffectClass.R4_IRREVERSIBLE})),)),
         ApprovalStore(),

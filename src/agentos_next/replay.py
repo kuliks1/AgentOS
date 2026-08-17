@@ -26,8 +26,6 @@ def replay_decision(
         budget,
         registry_version=recorded.registry_version,
     )
-    if recorded.model_dump(exclude={"decision_id"}) != replayed.model_dump(
-        exclude={"decision_id"}
-    ):
+    if recorded.model_dump(exclude={"decision_id"}) != replayed.model_dump(exclude={"decision_id"}):
         raise ReplayMismatchError("routing_replay_mismatch")
     return replayed

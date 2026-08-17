@@ -31,14 +31,26 @@ def select_model(
         compliant.append(provider)
     if not compliant:
         raise NoCompliantModelError("no_compliant_model_provider")
-    compliant.sort(key=lambda item: (-QUALITY[item.quality_tier], item.cost_rank,
-                                     item.provider_id, item.model_id))
+    compliant.sort(
+        key=lambda item: (
+            -QUALITY[item.quality_tier],
+            item.cost_rank,
+            item.provider_id,
+            item.model_id,
+        )
+    )
     selected = compliant[0]
     degraded = (
         requirement.preferred_provider_id is not None
         and selected.provider_id != requirement.preferred_provider_id
     )
-    return ModelSelection(provider_id=selected.provider_id, model_id=selected.model_id,
-                          degraded=degraded,
-                          reason_codes=("DATA_POLICY_ALLOWED", "CAPABILITY_MATCH",
-                                        "FALLBACK_EQUIVALENT" if degraded else "PREFERRED"))
+    return ModelSelection(
+        provider_id=selected.provider_id,
+        model_id=selected.model_id,
+        degraded=degraded,
+        reason_codes=(
+            "DATA_POLICY_ALLOWED",
+            "CAPABILITY_MATCH",
+            "FALLBACK_EQUIVALENT" if degraded else "PREFERRED",
+        ),
+    )

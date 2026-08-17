@@ -181,18 +181,37 @@ async def persist_routing_cycle(
     if decision.state_revision != state.revision:
         raise DurableConflictError("decision_state_revision_mismatch")
     now = datetime.now(UTC)
-    session.add(TaskStateRevisionRow(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        run_id=state.run_id, revision=state.revision,
-        state=state.model_dump(mode="json"), created_at=now))
-    session.add(ReadinessSnapshotRow(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        run_id=state.run_id, state_revision=state.revision,
-        readiness=readiness.model_dump(mode="json"), created_at=now))
-    session.add(RoutingDecisionRow(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        decision_id=decision.decision_id, run_id=state.run_id,
-        state_revision=state.revision, decision=decision.model_dump(mode="json"), created_at=now))
+    session.add(
+        TaskStateRevisionRow(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            run_id=state.run_id,
+            revision=state.revision,
+            state=state.model_dump(mode="json"),
+            created_at=now,
+        )
+    )
+    session.add(
+        ReadinessSnapshotRow(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            run_id=state.run_id,
+            state_revision=state.revision,
+            readiness=readiness.model_dump(mode="json"),
+            created_at=now,
+        )
+    )
+    session.add(
+        RoutingDecisionRow(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            decision_id=decision.decision_id,
+            run_id=state.run_id,
+            state_revision=state.revision,
+            decision=decision.model_dump(mode="json"),
+            created_at=now,
+        )
+    )
     await session.commit()
 
 
@@ -202,10 +221,16 @@ async def persist_approval(
     context.assert_active()
     if grant.tenant_id != context.tenant_id or grant.project_id != context.project_id:
         raise PermissionError("approval_boundary_denied")
-    session.add(ApprovalGrantRow(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        approval_id=grant.approval_id, action_hash=grant.action_hash,
-        grant=grant.model_dump(mode="json"), expires_at=grant.expires_at))
+    session.add(
+        ApprovalGrantRow(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            approval_id=grant.approval_id,
+            action_hash=grant.action_hash,
+            grant=grant.model_dump(mode="json"),
+            expires_at=grant.expires_at,
+        )
+    )
     await session.commit()
 
 
@@ -215,10 +240,15 @@ async def consume_approval(
     approval_id: UUID,
     action: ActionEnvelope,
 ) -> ApprovalGrant:
-    row = await session.scalar(select(ApprovalGrantRow).where(
-        ApprovalGrantRow.tenant_id == context.tenant_id,
-        ApprovalGrantRow.project_id == context.project_id,
-        ApprovalGrantRow.approval_id == approval_id).with_for_update())
+    row = await session.scalar(
+        select(ApprovalGrantRow)
+        .where(
+            ApprovalGrantRow.tenant_id == context.tenant_id,
+            ApprovalGrantRow.project_id == context.project_id,
+            ApprovalGrantRow.approval_id == approval_id,
+        )
+        .with_for_update()
+    )
     if row is None:
         raise PermissionError("approval_not_found")
     if row.consumed_at is not None:
@@ -236,10 +266,15 @@ async def consume_approval(
 async def prepare_effect(
     session: AsyncSession, context: TenantSecurityContext, action: ActionEnvelope
 ) -> dict[str, Any] | None:
-    row = await session.scalar(select(EffectRecordRow).where(
-        EffectRecordRow.tenant_id == context.tenant_id,
-        EffectRecordRow.project_id == context.project_id,
-        EffectRecordRow.idempotency_key == action.idempotency_key).with_for_update())
+    row = await session.scalar(
+        select(EffectRecordRow)
+        .where(
+            EffectRecordRow.tenant_id == context.tenant_id,
+            EffectRecordRow.project_id == context.project_id,
+            EffectRecordRow.idempotency_key == action.idempotency_key,
+        )
+        .with_for_update()
+    )
     action_hash = action.canonical_hash()
     if row is not None:
         if row.action_hash != action_hash:
@@ -249,10 +284,17 @@ async def prepare_effect(
         if row.status in {"PREPARED", "EXECUTING", "UNKNOWN"}:
             raise DurableConflictError("effect_reconciliation_required")
     now = datetime.now(UTC)
-    session.add(EffectRecordRow(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        idempotency_key=action.idempotency_key, action_hash=action_hash,
-        status="PREPARED", created_at=now, updated_at=now))
+    session.add(
+        EffectRecordRow(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            idempotency_key=action.idempotency_key,
+            action_hash=action_hash,
+            status="PREPARED",
+            created_at=now,
+            updated_at=now,
+        )
+    )
     await session.commit()
     return None
 
@@ -264,11 +306,15 @@ async def authorize_effect(
     action: ActionEnvelope,
 ) -> dict[str, Any] | None:
     """Atomically consume approval and create the durable effect intent."""
-    effect = await session.scalar(select(EffectRecordRow).where(
-        EffectRecordRow.tenant_id == context.tenant_id,
-        EffectRecordRow.project_id == context.project_id,
-        EffectRecordRow.idempotency_key == action.idempotency_key,
-    ).with_for_update())
+    effect = await session.scalar(
+        select(EffectRecordRow)
+        .where(
+            EffectRecordRow.tenant_id == context.tenant_id,
+            EffectRecordRow.project_id == context.project_id,
+            EffectRecordRow.idempotency_key == action.idempotency_key,
+        )
+        .with_for_update()
+    )
     action_hash = action.canonical_hash()
     if effect is not None:
         if effect.action_hash != action_hash:
@@ -276,11 +322,15 @@ async def authorize_effect(
         if effect.status == "SUCCEEDED":
             return effect.outcome
         raise DurableConflictError("effect_reconciliation_required")
-    approval = await session.scalar(select(ApprovalGrantRow).where(
-        ApprovalGrantRow.tenant_id == context.tenant_id,
-        ApprovalGrantRow.project_id == context.project_id,
-        ApprovalGrantRow.approval_id == approval_id,
-    ).with_for_update())
+    approval = await session.scalar(
+        select(ApprovalGrantRow)
+        .where(
+            ApprovalGrantRow.tenant_id == context.tenant_id,
+            ApprovalGrantRow.project_id == context.project_id,
+            ApprovalGrantRow.approval_id == approval_id,
+        )
+        .with_for_update()
+    )
     if approval is None:
         raise PermissionError("approval_not_found")
     if approval.consumed_at is not None:
@@ -292,11 +342,17 @@ async def authorize_effect(
         raise PermissionError("approval_action_hash_mismatch")
     now = datetime.now(UTC)
     approval.consumed_at = now
-    session.add(EffectRecordRow(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        idempotency_key=action.idempotency_key, action_hash=action_hash,
-        status="PREPARED", created_at=now, updated_at=now,
-    ))
+    session.add(
+        EffectRecordRow(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            idempotency_key=action.idempotency_key,
+            action_hash=action_hash,
+            status="PREPARED",
+            created_at=now,
+            updated_at=now,
+        )
+    )
     await session.commit()
     return None
 
@@ -307,10 +363,15 @@ async def complete_effect(
     idempotency_key: str,
     outcome: dict[str, Any],
 ) -> None:
-    row = await session.scalar(select(EffectRecordRow).where(
-        EffectRecordRow.tenant_id == context.tenant_id,
-        EffectRecordRow.project_id == context.project_id,
-        EffectRecordRow.idempotency_key == idempotency_key).with_for_update())
+    row = await session.scalar(
+        select(EffectRecordRow)
+        .where(
+            EffectRecordRow.tenant_id == context.tenant_id,
+            EffectRecordRow.project_id == context.project_id,
+            EffectRecordRow.idempotency_key == idempotency_key,
+        )
+        .with_for_update()
+    )
     if row is None:
         raise DurableConflictError("effect_not_prepared")
     row.status = "SUCCEEDED"

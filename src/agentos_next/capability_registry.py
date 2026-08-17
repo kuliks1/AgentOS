@@ -28,12 +28,16 @@ ACTIVE = {CapabilityStatus.ACTIVE}
 
 
 def build_registry_snapshot(
-    capabilities: tuple[CapabilitySpec, ...], bindings: tuple[ProviderBinding, ...], *,
-    version: str, policy_version: str,
+    capabilities: tuple[CapabilitySpec, ...],
+    bindings: tuple[ProviderBinding, ...],
+    *,
+    version: str,
+    policy_version: str,
 ) -> RegistrySnapshot:
     active = sorted(
         (
-            item for item in capabilities
+            item
+            for item in capabilities
             if item.status in ACTIVE and item.policy_version == policy_version
         ),
         key=lambda item: (item.capability_id, item.version),
@@ -41,12 +45,18 @@ def build_registry_snapshot(
     entries = tuple(
         RegistryEntry(
             capability=capability,
-            providers=tuple(sorted(
-                (binding for binding in bindings if binding.enabled
-                 and binding.capability_id == capability.capability_id
-                 and binding.capability_version == capability.version),
-                key=lambda item: (item.cost_rank, item.provider_id, item.provider_version),
-            )),
+            providers=tuple(
+                sorted(
+                    (
+                        binding
+                        for binding in bindings
+                        if binding.enabled
+                        and binding.capability_id == capability.capability_id
+                        and binding.capability_version == capability.version
+                    ),
+                    key=lambda item: (item.cost_rank, item.provider_id, item.provider_version),
+                )
+            ),
         )
         for capability in active
     )
@@ -59,7 +69,9 @@ def build_registry_snapshot(
 
 
 def compile_open_world_task(
-    task: TaskContract, request: OpenWorldTaskRequest, snapshot: RegistrySnapshot,
+    task: TaskContract,
+    request: OpenWorldTaskRequest,
+    snapshot: RegistrySnapshot,
 ) -> OpenWorldCompiledTask:
     available = {entry.capability.capability_id for entry in snapshot.entries if entry.providers}
     required = tuple(sorted(set(request.required_capabilities)))
@@ -73,20 +85,28 @@ def compile_open_world_task(
     else:
         novelty = NoveltyClass.UNSUPPORTED
     return OpenWorldCompiledTask(
-        task_id=task.task_id, goal=task.objective, acceptance=task.acceptance_criteria,
+        task_id=task.task_id,
+        goal=task.objective,
+        acceptance=task.acceptance_criteria,
         required_capabilities=required,
         required_resources=tuple(sorted(set(request.required_resources))),
-        outputs=tuple(sorted(set(request.outputs))), unknowns=tuple(sorted(set(request.unknowns))),
-        permissions=tuple(sorted(set(request.permissions))), risk=request.risk,
+        outputs=tuple(sorted(set(request.outputs))),
+        unknowns=tuple(sorted(set(request.unknowns))),
+        permissions=tuple(sorted(set(request.permissions))),
+        risk=request.risk,
         verification_requirements=tuple(sorted(set(request.verification_requirements))),
-        novelty=novelty, missing_capabilities=missing,
+        novelty=novelty,
+        missing_capabilities=missing,
         registry_snapshot_id=snapshot.snapshot_id,
     )
 
 
 def build_capability_plan(
-    compiled: OpenWorldCompiledTask, request: OpenWorldTaskRequest,
-    snapshot: RegistrySnapshot, context: TenantSecurityContext, run_id: UUID,
+    compiled: OpenWorldCompiledTask,
+    request: OpenWorldTaskRequest,
+    snapshot: RegistrySnapshot,
+    context: TenantSecurityContext,
+    run_id: UUID,
 ) -> CapabilityPlan:
     entries = {entry.capability.capability_id: entry for entry in snapshot.entries}
     dependencies: dict[str, list[str]] = {item: [] for item in compiled.required_capabilities}
@@ -103,7 +123,8 @@ def build_capability_plan(
         if not capability.permissions.issubset(context.scopes):
             raise CapabilityPlanError("capability_permission_denied")
         providers = [
-            item for item in entry.providers
+            item
+            for item in entry.providers
             if capability.effect_class in item.supported_effects
             and capability.data_classes.issubset(item.data_classes)
             and (
@@ -123,17 +144,26 @@ def build_capability_plan(
             raise CapabilityPlanError("provider_effect_mismatch")
         if capability.risk in {"high", "critical"} and not capability.verification:
             raise CapabilityPlanError("high_risk_verification_required")
-        nodes.append(CapabilityNode(
-            node_id=capability_id, capability_id=capability_id,
-            capability_version=capability.version, inputs=capability.accepts,
-            outputs=capability.produces, depends_on=tuple(sorted(dependencies[capability_id])),
-            provider_id=provider.provider_id, provider_version=provider.provider_version,
-        ))
+        nodes.append(
+            CapabilityNode(
+                node_id=capability_id,
+                capability_id=capability_id,
+                capability_version=capability.version,
+                inputs=capability.accepts,
+                outputs=capability.produces,
+                depends_on=tuple(sorted(dependencies[capability_id])),
+                provider_id=provider.provider_id,
+                provider_version=provider.provider_version,
+            )
+        )
     _validate_dag(tuple(nodes))
     _validate_inputs(tuple(nodes), frozenset(compiled.required_resources))
     plan = CapabilityPlan(
-        task_id=compiled.task_id, run_id=run_id, registry_snapshot_id=snapshot.snapshot_id,
-        nodes=tuple(nodes), novelty=compiled.novelty,
+        task_id=compiled.task_id,
+        run_id=run_id,
+        registry_snapshot_id=snapshot.snapshot_id,
+        nodes=tuple(nodes),
+        novelty=compiled.novelty,
         missing_capabilities=compiled.missing_capabilities,
         reason_codes=("REGISTRY_SNAPSHOT_BOUND", compiled.novelty),
     )

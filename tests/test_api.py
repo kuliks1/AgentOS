@@ -1,4 +1,4 @@
-﻿from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient
 
 from agentos_next.api import app
 from agentos_next.config import get_settings
