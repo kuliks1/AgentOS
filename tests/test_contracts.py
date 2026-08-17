@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from pydantic import ValidationError
 
 from agentos_next.contracts import ReplaceRange, SurfaceMode, SurfaceOperation

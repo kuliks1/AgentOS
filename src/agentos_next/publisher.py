@@ -60,14 +60,13 @@ class GitPublisher:
         commit_id = (await self._git_output(root, "rev-parse", "HEAD")).strip()
         if self._context is not None:
             if (action.tenant_id, action.project_id) != (
-                self._context.tenant_id, self._context.project_id
+                self._context.tenant_id,
+                self._context.project_id,
             ):
                 raise PermissionError("publisher_boundary_denied")
             try:
                 async with SessionFactory(info={"security_context": self._context}) as session:
-                    outcome = await authorize_effect(
-                        session, self._context, approval_id, action
-                    )
+                    outcome = await authorize_effect(session, self._context, approval_id, action)
                 if outcome is not None:
                     return PublishResult(**outcome)
             except DurableConflictError as exc:
@@ -105,9 +104,15 @@ class GitPublisher:
         assert self._context is not None
         async with SessionFactory(info={"security_context": self._context}) as session:
             await complete_effect(
-                session, self._context, action.idempotency_key,
-                {"action_hash": result.action_hash, "remote": result.remote,
-                 "branch": result.branch, "commit_id": result.commit_id},
+                session,
+                self._context,
+                action.idempotency_key,
+                {
+                    "action_hash": result.action_hash,
+                    "remote": result.remote,
+                    "branch": result.branch,
+                    "commit_id": result.commit_id,
+                },
             )
 
     async def _remote_commit(self, root: Path, remote: str, branch: str) -> str | None:

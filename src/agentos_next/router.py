@@ -161,9 +161,7 @@ def reduce_state(
     state: TaskState, *, resolved_gap_ids: frozenset[UUID], action_id: str
 ) -> TaskState:
     gaps = tuple(
-        gap.model_copy(update={"status": "resolved"})
-        if gap.gap_id in resolved_gap_ids
-        else gap
+        gap.model_copy(update={"status": "resolved"}) if gap.gap_id in resolved_gap_ids else gap
         for gap in state.gaps
     )
     return state.model_copy(
@@ -185,9 +183,7 @@ def safe_route(
     registry_version: str,
 ) -> RoutingDecision:
     try:
-        return router.route(
-            state, readiness, policy, budget, registry_version=registry_version
-        )
+        return router.route(state, readiness, policy, budget, registry_version=registry_version)
     except Exception:
         fallback = ActionCandidate(
             action_id="stop:router-failure",

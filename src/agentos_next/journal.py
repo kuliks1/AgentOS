@@ -1,4 +1,4 @@
-﻿from collections.abc import Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID

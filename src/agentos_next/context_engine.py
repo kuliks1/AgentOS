@@ -59,9 +59,16 @@ def score_candidate(candidate: ContextCandidate, max_candidate_tokens: int) -> U
 
 
 def compile_context(
-    candidates: tuple[ContextCandidate, ...], context: TenantSecurityContext, *,
-    task_id: UUID, run_id: UUID, state_revision: int, agent_instance: str,
-    model_policy_version: str, context_policy_version: str, budget: ContextBudget,
+    candidates: tuple[ContextCandidate, ...],
+    context: TenantSecurityContext,
+    *,
+    task_id: UUID,
+    run_id: UUID,
+    state_revision: int,
+    agent_instance: str,
+    model_policy_version: str,
+    context_policy_version: str,
+    budget: ContextBudget,
 ) -> ContextManifest:
     eligible: list[tuple[ContextCandidate, UtilityScore]] = []
     excluded: list[ExcludedContext] = []
@@ -79,20 +86,33 @@ def compile_context(
         if used + candidate.token_cost > budget.available:
             excluded.append(ExcludedContext(ref=candidate.ref, reason_code="token_budget_exceeded"))
             continue
-        selected.append(ContextItem(
-            ref=candidate.ref, content_type=candidate.content_type,
-            reason_codes=candidate.reason_codes, utility=utility,
-            content_hash=candidate.content_hash, source=candidate.source,
-            version=candidate.version, permissions=candidate.required_permissions,
-            token_count=candidate.token_cost, depth=candidate.depth,
-        ))
+        selected.append(
+            ContextItem(
+                ref=candidate.ref,
+                content_type=candidate.content_type,
+                reason_codes=candidate.reason_codes,
+                utility=utility,
+                content_hash=candidate.content_hash,
+                source=candidate.source,
+                version=candidate.version,
+                permissions=candidate.required_permissions,
+                token_count=candidate.token_cost,
+                depth=candidate.depth,
+            )
+        )
         used += candidate.token_cost
     manifest = ContextManifest(
-        task_id=task_id, run_id=run_id, state_revision=state_revision,
-        agent_instance=agent_instance, model_policy_version=model_policy_version,
-        context_policy_version=context_policy_version, items=tuple(selected),
-        excluded=tuple(excluded), max_input_tokens=budget.input_tokens,
-        actual_input_tokens=used, output_reserve=budget.output_reserve,
+        task_id=task_id,
+        run_id=run_id,
+        state_revision=state_revision,
+        agent_instance=agent_instance,
+        model_policy_version=model_policy_version,
+        context_policy_version=context_policy_version,
+        items=tuple(selected),
+        excluded=tuple(excluded),
+        max_input_tokens=budget.input_tokens,
+        actual_input_tokens=used,
+        output_reserve=budget.output_reserve,
         tool_reserve=budget.tool_reserve,
     )
     canonical = manifest.model_dump(mode="json", exclude={"snapshot_id", "snapshot_hash"})

@@ -62,8 +62,13 @@ class FakeSession:
 
 def spec(context, **updates):
     base = CapabilitySpec(
-        capability_id="cap.test", version="1", accepts={"input"}, produces={"output"},
-        effect_class=EffectClass.R0_PURE, risk="low", policy_version=context.policy_version,
+        capability_id="cap.test",
+        version="1",
+        accepts={"input"},
+        produces={"output"},
+        effect_class=EffectClass.R0_PURE,
+        risk="low",
+        policy_version=context.policy_version,
     )
     return base.model_copy(update=updates)
 
@@ -78,41 +83,53 @@ async def test_registry_repository_branches(context):
     row = SimpleNamespace(spec=capability.model_dump(mode="json"))
     assert await register_capability(FakeSession(scalars=[row]), context, capability) == capability
     with pytest.raises(RegistryConflictError, match="immutable"):
-        await register_capability(FakeSession(scalars=[row]), context,
-                                  spec(context, accepts=frozenset({"other"})))
+        await register_capability(
+            FakeSession(scalars=[row]), context, spec(context, accepts=frozenset({"other"}))
+        )
     with pytest.raises(PermissionError, match="policy"):
-        await register_capability(FakeSession(), context,
-                                  spec(context, policy_version="other"))
+        await register_capability(FakeSession(), context, spec(context, policy_version="other"))
 
     binding = ProviderBinding(
-        provider_id="provider", provider_version="1", capability_id="cap.test",
-        capability_version="1", supported_effects={EffectClass.R0_PURE},
-        requires_sandbox=False, max_concurrency=1,
+        provider_id="provider",
+        provider_version="1",
+        capability_id="cap.test",
+        capability_version="1",
+        supported_effects={EffectClass.R0_PURE},
+        requires_sandbox=False,
+        max_concurrency=1,
     )
     with pytest.raises(RegistryConflictError, match="not_found"):
         await register_binding(FakeSession(scalars=[None]), context, binding)
     binding_session = FakeSession(scalars=[row, None])
     assert await register_binding(binding_session, context, binding) == binding
     binding_row = SimpleNamespace(binding=binding.model_dump(mode="json"))
-    assert await register_binding(FakeSession(scalars=[row, binding_row]), context,
-                                  binding) == binding
+    assert (
+        await register_binding(FakeSession(scalars=[row, binding_row]), context, binding) == binding
+    )
 
     transition_row = SimpleNamespace(spec=capability.model_dump(mode="json"), status=None)
     transitioned = await transition_capability(
-        FakeSession(scalars=[transition_row]), context, "cap.test", "1",
+        FakeSession(scalars=[transition_row]),
+        context,
+        "cap.test",
+        "1",
         CapabilityStatus.CANDIDATE,
     )
     assert transitioned.status is CapabilityStatus.CANDIDATE
     with pytest.raises(RegistryConflictError, match="not_found"):
-        await transition_capability(FakeSession(), context, "missing", "1",
-                                    CapabilityStatus.ACTIVE)
+        await transition_capability(FakeSession(), context, "missing", "1", CapabilityStatus.ACTIVE)
     high_risk = spec(
-        context, risk="high", status=CapabilityStatus.SECURITY_REVIEWED,
+        context,
+        risk="high",
+        status=CapabilityStatus.SECURITY_REVIEWED,
     )
     high_risk_row = SimpleNamespace(spec=high_risk.model_dump(mode="json"), status=None)
     with pytest.raises(RegistryConflictError, match="approval_required"):
         await transition_capability(
-            FakeSession(scalars=[high_risk_row]), context, "cap.test", "1",
+            FakeSession(scalars=[high_risk_row]),
+            context,
+            "cap.test",
+            "1",
             CapabilityStatus.APPROVED,
         )
 
@@ -123,8 +140,12 @@ async def test_registry_repository_branches(context):
     snapshot = await create_registry_snapshot(snapshot_session, context, version="v1")
     assert snapshot.entries[0].providers == (binding,)
     stored_snapshot = SimpleNamespace(snapshot=snapshot.model_dump(mode="json"))
-    assert await read_registry_snapshot(FakeSession(scalars=[stored_snapshot]), context,
-                                        snapshot.snapshot_id) == snapshot
+    assert (
+        await read_registry_snapshot(
+            FakeSession(scalars=[stored_snapshot]), context, snapshot.snapshot_id
+        )
+        == snapshot
+    )
     with pytest.raises(RegistryConflictError, match="snapshot_not_found"):
         await read_registry_snapshot(FakeSession(), context, uuid4())
 
@@ -133,65 +154,94 @@ async def test_registry_repository_branches(context):
 async def test_plan_provider_and_temporary_repository_branches(context):
     snapshot = RegistrySnapshot(version="v", policy_version=context.policy_version, entries=())
     plan = CapabilityPlan(
-        task_id=uuid4(), run_id=uuid4(), registry_snapshot_id=snapshot.snapshot_id,
-        nodes=(), novelty=NoveltyClass.UNSUPPORTED, plan_hash="hash",
+        task_id=uuid4(),
+        run_id=uuid4(),
+        registry_snapshot_id=snapshot.snapshot_id,
+        nodes=(),
+        novelty=NoveltyClass.UNSUPPORTED,
+        plan_hash="hash",
     )
     assert await persist_capability_plan(FakeSession(), context, plan) == plan
     plan_row = SimpleNamespace(plan=plan.model_dump(mode="json"))
     assert await persist_capability_plan(FakeSession(scalars=[plan_row]), context, plan) == plan
 
     instance = ProviderInstance(
-        provider_id="p", provider_version="1", runtime_snapshot_ref="registry://v",
+        provider_id="p",
+        provider_version="1",
+        runtime_snapshot_ref="registry://v",
         scope_ref="run://r",
     )
     assert await persist_provider_instance(FakeSession(), context, instance) == instance
     instance_row = SimpleNamespace(
-        generation=1, state=ProviderState.REGISTERED,
-        instance=instance.model_dump(mode="json"), updated_at=None,
+        generation=1,
+        state=ProviderState.REGISTERED,
+        instance=instance.model_dump(mode="json"),
+        updated_at=None,
     )
     with pytest.raises(RegistryConflictError, match="stale"):
         await persist_provider_instance(FakeSession(scalars=[instance_row]), context, instance)
     updated = instance.model_copy(update={"generation": 2, "state": ProviderState.STARTING})
-    assert await persist_provider_instance(FakeSession(scalars=[instance_row]), context,
-                                           updated) == updated
-    assert await read_provider_instance(FakeSession(scalars=[instance_row]), context,
-                                        instance.provider_instance_id) == updated
+    assert (
+        await persist_provider_instance(FakeSession(scalars=[instance_row]), context, updated)
+        == updated
+    )
+    assert (
+        await read_provider_instance(
+            FakeSession(scalars=[instance_row]), context, instance.provider_instance_id
+        )
+        == updated
+    )
     with pytest.raises(RegistryConflictError, match="not_found"):
         await read_provider_instance(FakeSession(), context, uuid4())
 
     request = TemporaryCapabilityRequest(
-        run_id=uuid4(), capability_id="temp", purpose="one run",
+        run_id=uuid4(),
+        capability_id="temp",
+        purpose="one run",
     )
     with pytest.raises(RegistryConflictError, match="run_not_found"):
         await issue_temporary_capability(FakeSession(), context, request)
     with pytest.raises(RegistryConflictError, match="run_not_active"):
         await issue_temporary_capability(
-            FakeSession(scalars=[SimpleNamespace(status="SUCCEEDED")]), context, request,
+            FakeSession(scalars=[SimpleNamespace(status="SUCCEEDED")]),
+            context,
+            request,
         )
     run_row = SimpleNamespace(run_id=request.run_id, status="CREATED")
     temporary_session = FakeSession(scalars=[run_row])
     grant = await issue_temporary_capability(temporary_session, context, request)
     row = SimpleNamespace(
-        expires_at=datetime.now(UTC) + timedelta(minutes=5), status="CANDIDATE",
+        expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        status="CANDIDATE",
         grant=grant.model_dump(mode="json"),
     )
     verification = TemporaryCapabilityVerificationRequest(
-        passed_checks={"test", "lint", "secret_scan"}, artifact_refs=("artifact://checks",),
+        passed_checks={"test", "lint", "secret_scan"},
+        artifact_refs=("artifact://checks",),
     )
     verified, token = await verify_temporary_capability(
-        FakeSession(scalars=[row]), context, grant.temporary_id, verification,
+        FakeSession(scalars=[row]),
+        context,
+        grant.temporary_id,
+        verification,
         token_secret="test-token-secret",
     )
     assert verified.status == "VERIFIED" and token and verified.token_hash
     replayed, replayed_token = await verify_temporary_capability(
-        FakeSession(scalars=[row]), context, grant.temporary_id, verification,
+        FakeSession(scalars=[row]),
+        context,
+        grant.temporary_id,
+        verification,
         token_secret="test-token-secret",
     )
     assert replayed == verified and replayed_token == token
     row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
     with pytest.raises(RegistryConflictError, match="expired"):
         await verify_temporary_capability(
-            FakeSession(scalars=[row]), context, grant.temporary_id, verification,
+            FakeSession(scalars=[row]),
+            context,
+            grant.temporary_id,
+            verification,
             token_secret="test-token-secret",
         )
     with pytest.raises(RegistryConflictError, match="not_found"):

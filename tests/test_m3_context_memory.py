@@ -18,16 +18,33 @@ from agentos_next.memory import MemoryConflictError, validate_memory_write
 from agentos_next.model_router import NoCompliantModelError, select_model
 
 
-def candidate(ref: str, *, tenant: str = "tenant-a", project: str = "project-a",
-              tokens: int = 100, dependency: float = 0.8,
-              sensitivity: Sensitivity = Sensitivity.INTERNAL,
-              permission: tuple[str, ...] = ()) -> ContextCandidate:
+def candidate(
+    ref: str,
+    *,
+    tenant: str = "tenant-a",
+    project: str = "project-a",
+    tokens: int = 100,
+    dependency: float = 0.8,
+    sensitivity: Sensitivity = Sensitivity.INTERNAL,
+    permission: tuple[str, ...] = (),
+) -> ContextCandidate:
     return ContextCandidate(
-        ref=ref, tenant_id=tenant, project_id=project, sensitivity=sensitivity,
-        policy_version="test-policy@1", content_type="code", content_hash="a" * 64,
-        source="repo", required_permissions=permission, token_cost=tokens,
-        relevance=0.8, information_gain=0.7, dependency_coverage=dependency,
-        reliability=1, temporal_fit=1, redundancy=0.1,
+        ref=ref,
+        tenant_id=tenant,
+        project_id=project,
+        sensitivity=sensitivity,
+        policy_version="test-policy@1",
+        content_type="code",
+        content_hash="a" * 64,
+        source="repo",
+        required_permissions=permission,
+        token_cost=tokens,
+        relevance=0.8,
+        information_gain=0.7,
+        dependency_coverage=dependency,
+        reliability=1,
+        temporal_fit=1,
+        redundancy=0.1,
         reason_codes=("dependency",),
     )
 
@@ -45,8 +62,12 @@ def test_cross_tenant_candidate_never_enters_reranker(context, monkeypatch) -> N
     monkeypatch.setattr(engine, "score_candidate", observe)
     manifest = compile_context(
         (candidate("repo://allowed"), candidate("repo://foreign", tenant="tenant-b")),
-        context, task_id=uuid4(), run_id=uuid4(), state_revision=1,
-        agent_instance="coder", model_policy_version="model/v1",
+        context,
+        task_id=uuid4(),
+        run_id=uuid4(),
+        state_revision=1,
+        agent_instance="coder",
+        model_policy_version="model/v1",
         context_policy_version=context.policy_version,
         budget=ContextBudget(input_tokens=1000),
     )
@@ -56,12 +77,19 @@ def test_cross_tenant_candidate_never_enters_reranker(context, monkeypatch) -> N
 
 def test_context_packing_is_deterministic_and_budgeted(context) -> None:
     task_id, run_id = uuid4(), uuid4()
-    args = dict(task_id=task_id, run_id=run_id, state_revision=2,
-                agent_instance="coder", model_policy_version="model/v1",
-                context_policy_version=context.policy_version,
-                budget=ContextBudget(input_tokens=250, output_reserve=50))
-    candidates = (candidate("repo://large", tokens=180, dependency=0.7),
-                  candidate("repo://critical", tokens=100, dependency=1.0))
+    args = dict(
+        task_id=task_id,
+        run_id=run_id,
+        state_revision=2,
+        agent_instance="coder",
+        model_policy_version="model/v1",
+        context_policy_version=context.policy_version,
+        budget=ContextBudget(input_tokens=250, output_reserve=50),
+    )
+    candidates = (
+        candidate("repo://large", tokens=180, dependency=0.7),
+        candidate("repo://critical", tokens=100, dependency=1.0),
+    )
     first = compile_context(candidates, context, **args)
     second = compile_context(candidates, context, **args)
     assert [item.ref for item in first.items] == ["repo://critical"]
@@ -71,25 +99,36 @@ def test_context_packing_is_deterministic_and_budgeted(context) -> None:
 
 def test_permission_and_sensitivity_filter_precede_scoring(context) -> None:
     manifest = compile_context(
-        (candidate("repo://secret", sensitivity=Sensitivity.RESTRICTED),
-         candidate("repo://scope", permission=("repo.read",))),
-        context, task_id=uuid4(), run_id=uuid4(), state_revision=1,
-        agent_instance="coder", model_policy_version="model/v1",
+        (
+            candidate("repo://secret", sensitivity=Sensitivity.RESTRICTED),
+            candidate("repo://scope", permission=("repo.read",)),
+        ),
+        context,
+        task_id=uuid4(),
+        run_id=uuid4(),
+        state_revision=1,
+        agent_instance="coder",
+        model_policy_version="model/v1",
         context_policy_version=context.policy_version,
         budget=ContextBudget(input_tokens=1000),
     )
     assert not manifest.items
     assert {item.reason_code for item in manifest.excluded} == {
-        "sensitivity_denied", "permission_denied"
+        "sensitivity_denied",
+        "permission_denied",
     }
 
 
 def memory(context, **updates) -> MemoryRecord:
     data = dict(
-        type=MemoryType.SEMANTIC, tenant_id=context.tenant_id,
-        project_id=context.project_id, summary="project uses pnpm",
-        source_refs=("repo://package.json",), provenance="verified_artifact",
-        confidence=0.98, sensitivity=Sensitivity.INTERNAL,
+        type=MemoryType.SEMANTIC,
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        summary="project uses pnpm",
+        source_refs=("repo://package.json",),
+        provenance="verified_artifact",
+        confidence=0.98,
+        sensitivity=Sensitivity.INTERNAL,
         policy_version=context.policy_version,
     )
     data.update(updates)
@@ -118,12 +157,17 @@ def test_memory_rejects_secret_and_invalid_validity(context) -> None:
 
 def test_model_router_obeys_external_data_policy(context) -> None:
     requirement = ModelRequirement(
-        logical_role="coder", capabilities=frozenset({"coding"}),
-        minimum_quality="high", sensitivity=Sensitivity.INTERNAL,
+        logical_role="coder",
+        capabilities=frozenset({"coding"}),
+        minimum_quality="high",
+        sensitivity=Sensitivity.INTERNAL,
     )
     external = ModelProvider(
-        provider_id="external", model_id="x", capabilities=frozenset({"coding"}),
-        quality_tier="high", accepts_sensitivity=frozenset({Sensitivity.INTERNAL}),
+        provider_id="external",
+        model_id="x",
+        capabilities=frozenset({"coding"}),
+        quality_tier="high",
+        accepts_sensitivity=frozenset({Sensitivity.INTERNAL}),
         external=True,
     )
     internal = external.model_copy(update={"provider_id": "internal", "external": False})
@@ -135,14 +179,19 @@ def test_model_router_obeys_external_data_policy(context) -> None:
 
 def test_model_router_marks_equivalent_fallback(context) -> None:
     requirement = ModelRequirement(
-        logical_role="coder", capabilities=frozenset({"coding"}),
-        minimum_quality="high", sensitivity=Sensitivity.INTERNAL,
+        logical_role="coder",
+        capabilities=frozenset({"coding"}),
+        minimum_quality="high",
+        sensitivity=Sensitivity.INTERNAL,
         preferred_provider_id="unhealthy-primary",
     )
     fallback = ModelProvider(
-        provider_id="compliant-fallback", model_id="x",
-        capabilities=frozenset({"coding"}), quality_tier="high",
-        accepts_sensitivity=frozenset({Sensitivity.INTERNAL}), external=False,
+        provider_id="compliant-fallback",
+        model_id="x",
+        capabilities=frozenset({"coding"}),
+        quality_tier="high",
+        accepts_sensitivity=frozenset({Sensitivity.INTERNAL}),
+        external=False,
     )
     selection = select_model(requirement, (fallback,), context)
     assert selection.degraded is True

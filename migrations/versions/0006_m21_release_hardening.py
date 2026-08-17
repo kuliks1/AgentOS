@@ -12,8 +12,12 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 RUN_CHILDREN = (
-    "task_state_revisions", "readiness_snapshots", "routing_decisions",
-    "budget_accounts", "budget_reservations", "failure_signals",
+    "task_state_revisions",
+    "readiness_snapshots",
+    "routing_decisions",
+    "budget_accounts",
+    "budget_reservations",
+    "failure_signals",
 )
 
 
@@ -40,9 +44,12 @@ def upgrade() -> None:
     op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON api_idempotency TO agentos_app")
     for table in RUN_CHILDREN:
         op.create_foreign_key(
-            f"fk_{table}_run_owner", table, "runs",
+            f"fk_{table}_run_owner",
+            table,
+            "runs",
             ["tenant_id", "project_id", "run_id"],
-            ["tenant_id", "project_id", "run_id"], ondelete="CASCADE",
+            ["tenant_id", "project_id", "run_id"],
+            ondelete="CASCADE",
         )
 
 

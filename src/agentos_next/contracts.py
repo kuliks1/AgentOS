@@ -63,8 +63,21 @@ class TenantSecurityContext(StrictModel):
 
 class ResourceRef(StrictModel):
     type: Literal[
-        "task", "run", "artifact", "journal", "audit", "context", "memory",
-        "capability", "provider", "registry", "plan", "sop",
+        "task",
+        "run",
+        "artifact",
+        "journal",
+        "audit",
+        "context",
+        "memory",
+        "capability",
+        "provider",
+        "registry",
+        "plan",
+        "sop",
+        "verification",
+        "report",
+        "schedule",
     ]
     id: UUID
     tenant_id: str

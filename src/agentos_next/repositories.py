@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import json
 from datetime import UTC, datetime
 from typing import Literal
@@ -40,15 +40,21 @@ def canonical_request_hash(payload: dict[str, object]) -> str:
 
 
 async def read_idempotent_response(
-    session: AsyncSession, context: TenantSecurityContext, *, key: str,
-    action: str, request_hash: str,
+    session: AsyncSession,
+    context: TenantSecurityContext,
+    *,
+    key: str,
+    action: str,
+    request_hash: str,
 ) -> dict[str, object] | None:
-    row = await session.scalar(select(ApiIdempotencyRow).where(
-        ApiIdempotencyRow.tenant_id == context.tenant_id,
-        ApiIdempotencyRow.project_id == context.project_id,
-        ApiIdempotencyRow.idempotency_key == key,
-        ApiIdempotencyRow.action == action,
-    ))
+    row = await session.scalar(
+        select(ApiIdempotencyRow).where(
+            ApiIdempotencyRow.tenant_id == context.tenant_id,
+            ApiIdempotencyRow.project_id == context.project_id,
+            ApiIdempotencyRow.idempotency_key == key,
+            ApiIdempotencyRow.action == action,
+        )
+    )
     if row is None:
         return None
     if row.request_hash != request_hash:
@@ -57,18 +63,32 @@ async def read_idempotent_response(
 
 
 def add_idempotent_response(
-    session: AsyncSession, context: TenantSecurityContext, *, key: str,
-    action: str, request_hash: str, response: dict[str, object],
+    session: AsyncSession,
+    context: TenantSecurityContext,
+    *,
+    key: str,
+    action: str,
+    request_hash: str,
+    response: dict[str, object],
 ) -> None:
-    session.add(ApiIdempotencyRow(
-        tenant_id=context.tenant_id, project_id=context.project_id,
-        idempotency_key=key, action=action, request_hash=request_hash,
-        response=response, created_at=datetime.now(UTC),
-    ))
+    session.add(
+        ApiIdempotencyRow(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            idempotency_key=key,
+            action=action,
+            request_hash=request_hash,
+            response=response,
+            created_at=datetime.now(UTC),
+        )
+    )
 
 
 async def create_task(
-    session: AsyncSession, context: TenantSecurityContext, contract: TaskContract, *,
+    session: AsyncSession,
+    context: TenantSecurityContext,
+    contract: TaskContract,
+    *,
     commit: bool = True,
 ) -> TaskContract:
     context.assert_active()
@@ -98,7 +118,10 @@ async def create_task(
 
 
 async def create_run(
-    session: AsyncSession, context: TenantSecurityContext, task_id: UUID, *,
+    session: AsyncSession,
+    context: TenantSecurityContext,
+    task_id: UUID,
+    *,
     commit: bool = True,
 ) -> RunRecord:
     context.assert_active()

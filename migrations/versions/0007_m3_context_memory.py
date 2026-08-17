@@ -27,10 +27,12 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(
             ["tenant_id", "project_id", "run_id"],
-            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"],
+            ondelete="CASCADE",
         ),
-        sa.UniqueConstraint("tenant_id", "project_id", "snapshot_hash",
-                            name="uq_context_snapshot_hash"),
+        sa.UniqueConstraint(
+            "tenant_id", "project_id", "snapshot_hash", name="uq_context_snapshot_hash"
+        ),
     )
     op.create_table(
         "memory_records",
@@ -45,8 +47,9 @@ def upgrade() -> None:
         sa.Column("policy_version", sa.String(255), nullable=False),
         sa.Column("record", postgresql.JSONB(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.UniqueConstraint("tenant_id", "project_id", "memory_id", "version",
-                            name="uq_memory_version"),
+        sa.UniqueConstraint(
+            "tenant_id", "project_id", "memory_id", "version", name="uq_memory_version"
+        ),
     )
     for table in TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")

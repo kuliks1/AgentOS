@@ -1,4 +1,4 @@
-﻿from agentos_next.artifacts import ArtifactService, scoped_object_key
+from agentos_next.artifacts import ArtifactService, scoped_object_key
 
 
 def test_artifact_key_is_tenant_and_project_scoped(context):

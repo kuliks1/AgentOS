@@ -60,8 +60,6 @@ def test_guard_denial_cannot_be_overridden_by_later_allow() -> None:
         def evaluate(self, _action: ActionEnvelope) -> GuardDecision:
             return GuardDecision(allowed=True, reason_code="allowed", guard="late-hook")
 
-    pipeline = GuardPipeline(
-        (EffectGuard(frozenset({EffectClass.R0_PURE})), AlwaysAllow())
-    )
+    pipeline = GuardPipeline((EffectGuard(frozenset({EffectClass.R0_PURE})), AlwaysAllow()))
     with pytest.raises(PermissionError, match="effect_denied"):
         pipeline.require_allowed(action())

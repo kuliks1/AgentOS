@@ -121,9 +121,7 @@ def test_no_state_change_retry_is_denied() -> None:
 
 
 def test_stop_when_acceptance_satisfied_and_state_reducer_increments_revision() -> None:
-    state = TaskState(
-        task_id=uuid4(), run_id=uuid4(), revision=1, acceptance={"tests": True}
-    )
+    state = TaskState(task_id=uuid4(), run_id=uuid4(), revision=1, acceptance={"tests": True})
     decision = RulesRouter().route(
         state, evaluate_readiness(()), POLICY, BUDGET, registry_version="static/v1"
     )

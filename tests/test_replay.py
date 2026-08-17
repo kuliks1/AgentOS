@@ -27,9 +27,7 @@ def test_routing_replay_matches_and_detects_policy_drift() -> None:
         max_effect=EffectClass.R4_IRREVERSIBLE,
     )
     budget = BudgetSnapshot(remaining_actions=2, remaining_agents=1, remaining_seconds=30)
-    recorded = RulesRouter().route(
-        state, readiness, policy, budget, registry_version="static/v1"
-    )
+    recorded = RulesRouter().route(state, readiness, policy, budget, registry_version="static/v1")
     assert replay_decision(recorded, state, readiness, policy, budget).selected_actions == (
         recorded.selected_actions
     )

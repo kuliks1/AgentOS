@@ -46,11 +46,7 @@ async def test_openhands_adapter_sends_only_narrow_contract(tmp_path: Path) -> N
         )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        provider = OpenHandsRemoteProvider(
-            "http://openhands.local", "sha256:" + "a" * 64, client
-        )
-        result = await provider.execute(
-            CodingRequest(objective="fix", workspace_path=tmp_path)
-        )
+        provider = OpenHandsRemoteProvider("http://openhands.local", "sha256:" + "a" * 64, client)
+        result = await provider.execute(CodingRequest(objective="fix", workspace_path=tmp_path))
     assert result.changed_files == ("fix.py",)
     assert result.provider_metadata["conversation_id"] == "conversation-1"
