@@ -53,13 +53,54 @@ from agentos_next.m4_repositories import (
     transition_capability,
     verify_temporary_capability,
 )
+from agentos_next.m5_contracts import (
+    DriftOutcome,
+    RunPatternSample,
+    SOPCandidate,
+    SOPDefinition,
+    SOPDeployment,
+    SOPDeploymentRequest,
+    SOPDriftReport,
+    SOPDriftRequest,
+    SOPExecutionOutcomeRequest,
+    SOPExecutionRecord,
+    SOPMineRequest,
+    SOPReplayReport,
+    SOPReplayRequest,
+    SOPRollbackRequest,
+    SOPSelectionRequest,
+    SOPStatus,
+    SOPTransitionRequest,
+)
+from agentos_next.m5_repositories import (
+    SOPConflictError,
+    complete_execution,
+    persist_deployment,
+    persist_drift_report,
+    persist_execution,
+    persist_replay_report,
+    persist_sop_candidate,
+    read_candidate,
+    read_deployment,
+    read_replay_report,
+    read_sop,
+    rollback_deployment,
+    transition_sop,
+)
 from agentos_next.memory import (
     MemoryConflictError,
     persist_memory_candidate,
     retrieve_active_memories,
     transition_memory,
 )
-from agentos_next.models import RoutingDecisionRow, RunRow, TaskRow, TaskStateRevisionRow
+from agentos_next.models import (
+    ArtifactRow,
+    CapabilityPlanRow,
+    RoutingDecisionRow,
+    RunRow,
+    TaskRow,
+    TaskStateRevisionRow,
+)
 from agentos_next.policy import OpaPolicyClient
 from agentos_next.provider_lifecycle import (
     ProviderLifecycleError,
@@ -77,8 +118,16 @@ from agentos_next.repositories import (
     read_idempotent_response,
 )
 from agentos_next.security import AuthenticationError, context_from_jwt
+from agentos_next.sop import (
+    SOPValidationError,
+    check_sop_drift,
+    mine_sop_candidate,
+    replay_sop,
+    select_canary,
+    validate_sop_inputs,
+)
 
-app = FastAPI(title="AgentOS Next", version="0.4.0")
+app = FastAPI(title="AgentOS Next", version="0.5.0")
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -117,7 +166,7 @@ async def require_action(
     client: OpaPolicyClient, context: TenantSecurityContext, *, action: str,
     resource_type: Literal[
         "task", "run", "artifact", "journal", "audit", "context", "memory",
-        "capability", "provider", "registry", "plan",
+        "capability", "provider", "registry", "plan", "sop",
     ],
     resource_id: UUID,
 ) -> None:
@@ -386,13 +435,15 @@ async def finish_m4_idempotent(
     try:
         await session.commit()
         return response
-    except IntegrityError:
+    except IntegrityError as exc:
         await session.rollback()
         replay = await read_idempotent_response(
             session, context, key=key, action=action, request_hash=request_hash,
         )
         if replay is None:
-            raise
+            raise HTTPException(
+                status_code=409, detail="concurrent_write_conflict",
+            ) from exc
         return replay
 
 
@@ -733,4 +784,399 @@ async def post_temporary_capability_verification(
         )
         return {**stored, "capability_token": token}
     except RegistryConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+async def require_sample_runs(
+    session: AsyncSession, context: TenantSecurityContext, run_ids: set[UUID],
+) -> None:
+    for run_id in run_ids:
+        row = await session.scalar(select(RunRow).where(
+            RunRow.tenant_id == context.tenant_id,
+            RunRow.project_id == context.project_id,
+            RunRow.run_id == run_id,
+        ))
+        if row is None:
+            raise HTTPException(status_code=409, detail="sop_sample_run_not_found")
+
+
+async def require_executable_run(
+    session: AsyncSession, context: TenantSecurityContext, run_id: UUID,
+) -> None:
+    row = await session.scalar(select(RunRow).where(
+        RunRow.tenant_id == context.tenant_id,
+        RunRow.project_id == context.project_id,
+        RunRow.run_id == run_id,
+    ))
+    if row is None:
+        raise HTTPException(status_code=409, detail="sop_run_not_found")
+    if row.status in {"SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"}:
+        raise HTTPException(status_code=409, detail="sop_run_not_executable")
+
+
+async def require_verified_sop_samples(
+    session: AsyncSession, context: TenantSecurityContext,
+    samples: tuple[RunPatternSample, ...],
+) -> None:
+    for sample in samples:
+        run = await session.scalar(select(RunRow).where(
+            RunRow.tenant_id == context.tenant_id,
+            RunRow.project_id == context.project_id,
+            RunRow.run_id == sample.run_id,
+        ))
+        if run is None:
+            raise HTTPException(status_code=409, detail="sop_sample_run_not_found")
+        if run.status != "SUCCEEDED":
+            raise HTTPException(status_code=409, detail="sop_sample_run_not_successful")
+        plan_row = await session.scalar(select(CapabilityPlanRow).where(
+            CapabilityPlanRow.tenant_id == context.tenant_id,
+            CapabilityPlanRow.project_id == context.project_id,
+            CapabilityPlanRow.run_id == sample.run_id,
+        ).order_by(CapabilityPlanRow.created_at.desc()).limit(1))
+        if plan_row is None:
+            raise HTTPException(status_code=409, detail="sop_sample_plan_not_found")
+        plan = CapabilityPlan.model_validate(plan_row.plan)
+        if tuple(node.capability_id for node in plan.nodes) != sample.capability_path:
+            raise HTTPException(status_code=409, detail="sop_sample_path_mismatch")
+        for artifact_id in sample.verification_artifact_ids:
+            artifact = await session.scalar(select(ArtifactRow).where(
+                ArtifactRow.tenant_id == context.tenant_id,
+                ArtifactRow.project_id == context.project_id,
+                ArtifactRow.artifact_id == artifact_id,
+            ))
+            if artifact is None:
+                raise HTTPException(
+                    status_code=409, detail="sop_verification_artifact_not_found",
+                )
+
+
+@app.post("/v1/sop-candidates/mine", status_code=status.HTTP_201_CREATED)
+async def post_sop_candidate_mine(
+    request: SOPMineRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPCandidate:
+    await require_action(client, context, action="sop.mine", resource_type="sop",
+                         resource_id=context.context_id)
+    action = "m5.sop.mine"
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action,
+        payload=request.model_dump(mode="json"),
+    )
+    if replay is not None:
+        return SOPCandidate.model_validate(replay)
+    try:
+        snapshot = await read_registry_snapshot(
+            session, context, request.registry_snapshot_id,
+        )
+        await require_verified_sop_samples(session, context, request.samples)
+        candidate = mine_sop_candidate(request, snapshot)
+        result = await persist_sop_candidate(
+            session, context, candidate, commit=False,
+        )
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPCandidate.model_validate(stored)
+    except (RegistryConflictError, SOPConflictError, SOPValidationError, PermissionError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/v1/sop-candidates/{candidate_id}")
+async def get_sop_candidate(
+    candidate_id: UUID,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+) -> SOPCandidate:
+    await require_action(client, context, action="sop.read", resource_type="sop",
+                         resource_id=candidate_id)
+    try:
+        return await read_candidate(session, context, candidate_id)
+    except SOPConflictError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/v1/sop-candidates/{candidate_id}/replays", status_code=status.HTTP_201_CREATED)
+async def post_sop_replay(
+    candidate_id: UUID, request: SOPReplayRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPReplayReport:
+    await require_action(client, context, action="sop.replay", resource_type="sop",
+                         resource_id=candidate_id)
+    action = "m5.sop.replay"
+    payload = {"candidate_id": str(candidate_id), **request.model_dump(mode="json")}
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action, payload=payload,
+    )
+    if replay is not None:
+        return SOPReplayReport.model_validate(replay)
+    try:
+        candidate = await read_candidate(session, context, candidate_id)
+        snapshot = await read_registry_snapshot(
+            session, context, candidate.sop.registry_snapshot_id,
+        )
+        await require_verified_sop_samples(session, context, request.samples)
+        report = replay_sop(candidate, request.samples, snapshot)
+        result = await persist_replay_report(session, context, report, commit=False)
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPReplayReport.model_validate(stored)
+    except (RegistryConflictError, SOPConflictError, SOPValidationError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/v1/sop-replays/{replay_id}")
+async def get_sop_replay(
+    replay_id: UUID,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+) -> SOPReplayReport:
+    await require_action(client, context, action="sop.read", resource_type="sop",
+                         resource_id=replay_id)
+    try:
+        return await read_replay_report(session, context, replay_id)
+    except SOPConflictError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/v1/sops/{sop_id}/versions/{version}")
+async def get_sop(
+    sop_id: str, version: str,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+) -> SOPDefinition:
+    await require_action(client, context, action="sop.read", resource_type="sop",
+                         resource_id=context.context_id)
+    try:
+        return await read_sop(session, context, sop_id, version)
+    except SOPConflictError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/v1/sops/{sop_id}/versions/{version}/transitions")
+async def post_sop_transition(
+    sop_id: str, version: str, request: SOPTransitionRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPDefinition:
+    await require_action(client, context, action="sop.transition", resource_type="sop",
+                         resource_id=context.context_id)
+    action = "m5.sop.transition"
+    payload = {"sop_id": sop_id, "version": version, **request.model_dump(mode="json")}
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action, payload=payload,
+    )
+    if replay is not None:
+        return SOPDefinition.model_validate(replay)
+    try:
+        result = await transition_sop(
+            session, context, sop_id, version, request.target,
+            replay_report_id=request.replay_report_id, approval_id=request.approval_id,
+            deployment_id=request.deployment_id, drift_id=request.drift_id,
+            idempotency_key=key, commit=False,
+        )
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPDefinition.model_validate(stored)
+    except SOPConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/sops/{sop_id}/versions/{version}/drift-checks")
+async def post_sop_drift_check(
+    sop_id: str, version: str, request: SOPDriftRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPDriftReport:
+    await require_action(client, context, action="sop.drift", resource_type="sop",
+                         resource_id=context.context_id)
+    action = "m5.sop.drift"
+    payload = {"sop_id": sop_id, "version": version, **request.model_dump(mode="json")}
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action, payload=payload,
+    )
+    if replay is not None:
+        return SOPDriftReport.model_validate(replay)
+    try:
+        sop = await read_sop(session, context, sop_id, version)
+        snapshot = await read_registry_snapshot(
+            session, context, request.registry_snapshot_id,
+        )
+        report = check_sop_drift(sop, snapshot)
+        result = await persist_drift_report(session, context, report, commit=False)
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPDriftReport.model_validate(stored)
+    except (RegistryConflictError, SOPConflictError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/sop-executions/{execution_id}/outcome")
+async def post_sop_execution_outcome(
+    execution_id: UUID, request: SOPExecutionOutcomeRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPExecutionRecord:
+    await require_action(client, context, action="sop.execute", resource_type="sop",
+                         resource_id=execution_id)
+    action = "m5.sop.execution.outcome"
+    payload = {"execution_id": str(execution_id), **request.model_dump(mode="json")}
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action, payload=payload,
+    )
+    if replay is not None:
+        return SOPExecutionRecord.model_validate(replay)
+    try:
+        result = await complete_execution(
+            session, context, execution_id, actual_steps=request.actual_steps,
+            deviations=request.deviations, outcome=request.outcome, commit=False,
+        )
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPExecutionRecord.model_validate(stored)
+    except SOPConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/sop-deployments/{deployment_id}/rollback")
+async def post_sop_deployment_rollback(
+    deployment_id: UUID, request: SOPRollbackRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPDeployment:
+    await require_action(client, context, action="sop.rollback", resource_type="sop",
+                         resource_id=deployment_id)
+    action = "m5.sop.rollback"
+    payload = {"deployment_id": str(deployment_id), **request.model_dump(mode="json")}
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action, payload=payload,
+    )
+    if replay is not None:
+        return SOPDeployment.model_validate(replay)
+    try:
+        result = await rollback_deployment(
+            session, context, deployment_id, reason=request.reason,
+            idempotency_key=key, commit=False,
+        )
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPDeployment.model_validate(stored)
+    except SOPConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/sops/{sop_id}/versions/{version}/deployments",
+          status_code=status.HTTP_201_CREATED)
+async def post_sop_deployment(
+    sop_id: str, version: str, request: SOPDeploymentRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPDeployment:
+    await require_action(client, context, action="sop.deploy", resource_type="sop",
+                         resource_id=context.context_id)
+    action = "m5.sop.deploy"
+    payload = {"sop_id": sop_id, "version": version, **request.model_dump(mode="json")}
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action, payload=payload,
+    )
+    if replay is not None:
+        return SOPDeployment.model_validate(replay)
+    try:
+        deployment = SOPDeployment(
+            sop_id=sop_id, sop_version=version, percentage=request.percentage,
+            status="CANARY", replay_report_id=request.replay_report_id,
+            approval_id=request.approval_id,
+        )
+        result = await persist_deployment(session, context, deployment, commit=False)
+        await transition_sop(
+            session, context, sop_id, version, SOPStatus.CANARY,
+            idempotency_key=key, commit=False,
+        )
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPDeployment.model_validate(stored)
+    except SOPConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/runs/{run_id}/sop-selection", status_code=status.HTTP_201_CREATED)
+async def post_sop_selection(
+    run_id: UUID, request: SOPSelectionRequest,
+    context: Annotated[TenantSecurityContext, Depends(security_context)],
+    session: Annotated[AsyncSession, Depends(database_session)],
+    client: Annotated[OpaPolicyClient, Depends(policy_client)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> SOPExecutionRecord:
+    await require_action(client, context, action="sop.select", resource_type="sop",
+                         resource_id=run_id)
+    action = "m5.sop.select"
+    payload = {"run_id": str(run_id), **request.model_dump(mode="json")}
+    key, request_hash, replay = await begin_m4_idempotent(
+        session, context, key=idempotency_key, action=action, payload=payload,
+    )
+    if replay is not None:
+        return SOPExecutionRecord.model_validate(replay)
+    try:
+        await require_executable_run(session, context, run_id)
+        sop = await read_sop(session, context, request.sop_id, request.sop_version)
+        if sop.status not in {SOPStatus.CANARY, SOPStatus.ACTIVE}:
+            raise SOPConflictError("sop_not_deployed")
+        validate_sop_inputs(sop, request.inputs)
+        deployment = await read_deployment(session, context, request.deployment_id)
+        if (deployment.sop_id, deployment.sop_version) != (sop.sop_id, sop.version):
+            raise SOPConflictError("sop_deployment_boundary_mismatch")
+        if deployment.status == "ROLLED_BACK":
+            raise SOPConflictError("sop_deployment_rolled_back")
+        snapshot = await read_registry_snapshot(
+            session, context, request.registry_snapshot_id,
+        )
+        drift = check_sop_drift(sop, snapshot)
+        await persist_drift_report(session, context, drift, commit=False)
+        selected = drift.outcome is DriftOutcome.COMPATIBLE and select_canary(
+            context.tenant_id, context.project_id, sop.sop_id, run_id,
+            deployment.percentage,
+        )
+        execution = SOPExecutionRecord(
+            run_id=run_id, sop_id=sop.sop_id, sop_version=sop.version,
+            deployment_id=deployment.deployment_id, selected=selected,
+            deviations=() if selected else tuple(drift.reason_codes) or ("outside_canary",),
+        )
+        result = await persist_execution(session, context, execution, commit=False)
+        stored = await finish_m4_idempotent(
+            session, context, key=key, action=action, request_hash=request_hash,
+            response=result.model_dump(mode="json"),
+        )
+        return SOPExecutionRecord.model_validate(stored)
+    except (RegistryConflictError, SOPConflictError, SOPValidationError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
