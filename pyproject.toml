@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentos-next"
-version = "0.2.0"
-description = "AgentOS Next v1.4 trusted M2 routing foundation"
+version = "0.3.0"
+description = "AgentOS Next v1.4 M3 context, memory, and model-policy foundation"
 requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.13,<2",

@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+import asyncpg
 import pytest
 
 from agentos_next.actions import (
@@ -13,6 +14,8 @@ from agentos_next.actions import (
     GuardPipeline,
 )
 from agentos_next.coding import CodingRequest, FakeCodingProvider
+from agentos_next.db import SessionFactory, engine
+from agentos_next.durable import persist_approval
 from agentos_next.m1_contracts import EffectClass
 from agentos_next.publisher import GitPublisher
 from agentos_next.verification import VerificationCheck, VerificationRunner
@@ -39,7 +42,9 @@ async def git(git_executable: str, cwd: Path, *args: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_issue_to_patch_checks_approval_and_idempotent_publish(tmp_path: Path) -> None:
+async def test_issue_to_patch_checks_approval_and_idempotent_publish(
+    tmp_path: Path, context, monkeypatch
+) -> None:
     git_executable = os.getenv("AGENTOS_GIT_EXECUTABLE", "git")
     remote = tmp_path / "remote.git"
     workspace = tmp_path / "workspace"
@@ -76,8 +81,8 @@ async def test_issue_to_patch_checks_approval_and_idempotent_publish(tmp_path: P
     commit_id = await git(git_executable, workspace, "rev-parse", "HEAD")
 
     action = ActionEnvelope(
-        tenant_id="tenant-a",
-        project_id="project-a",
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
         run_id=uuid4(),
         capability_id="git.publish",
         effect_class=EffectClass.R4_IRREVERSIBLE,
@@ -94,16 +99,45 @@ async def test_issue_to_patch_checks_approval_and_idempotent_publish(tmp_path: P
     )
     approvals = ApprovalStore()
     approvals.issue(grant)
+    async with SessionFactory(info={"security_context": context}) as session:
+        await persist_approval(session, context, grant)
     publisher = GitPublisher(
         GuardPipeline((EffectGuard(frozenset({EffectClass.R4_IRREVERSIBLE})),)),
         approvals,
         git_executable=git_executable,
+        security_context=context,
     )
-    first = await publisher.publish(
+    original_complete = publisher._complete_durable
+
+    async def crash_before_effect_completion(action_arg, result_arg) -> None:
+        raise RuntimeError("injected_crash_after_git_push")
+
+    monkeypatch.setattr(publisher, "_complete_durable", crash_before_effect_completion)
+    with pytest.raises(RuntimeError, match="injected_crash_after_git_push"):
+        await publisher.publish(
+            action, grant.approval_id, workspace, str(remote), "fix/issue-1"
+        )
+    restarted = GitPublisher(
+        GuardPipeline((EffectGuard(frozenset({EffectClass.R4_IRREVERSIBLE})),)),
+        ApprovalStore(),
+        git_executable=git_executable,
+        security_context=context,
+    )
+    monkeypatch.setattr(restarted, "_complete_durable", original_complete)
+    recovered = await restarted.publish(
         action, grant.approval_id, workspace, str(remote), "fix/issue-1"
     )
-    second = await publisher.publish(
+    replayed = await restarted.publish(
         action, grant.approval_id, workspace, str(remote), "fix/issue-1"
     )
-    assert first == second
+    assert recovered == replayed
     assert await git(git_executable, remote, "rev-parse", "refs/heads/fix/issue-1") == commit_id
+    admin = await asyncpg.connect("postgresql://agentos:agentos@localhost:5432/agentos")
+    try:
+        await admin.execute("DELETE FROM approval_grants WHERE approval_id = $1", grant.approval_id)
+        await admin.execute(
+            "DELETE FROM effect_records WHERE idempotency_key = $1", action.idempotency_key
+        )
+    finally:
+        await admin.close()
+    await engine.dispose()

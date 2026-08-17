@@ -257,6 +257,50 @@ async def prepare_effect(
     return None
 
 
+async def authorize_effect(
+    session: AsyncSession,
+    context: TenantSecurityContext,
+    approval_id: UUID,
+    action: ActionEnvelope,
+) -> dict[str, Any] | None:
+    """Atomically consume approval and create the durable effect intent."""
+    effect = await session.scalar(select(EffectRecordRow).where(
+        EffectRecordRow.tenant_id == context.tenant_id,
+        EffectRecordRow.project_id == context.project_id,
+        EffectRecordRow.idempotency_key == action.idempotency_key,
+    ).with_for_update())
+    action_hash = action.canonical_hash()
+    if effect is not None:
+        if effect.action_hash != action_hash:
+            raise DurableConflictError("idempotency_key_action_mismatch")
+        if effect.status == "SUCCEEDED":
+            return effect.outcome
+        raise DurableConflictError("effect_reconciliation_required")
+    approval = await session.scalar(select(ApprovalGrantRow).where(
+        ApprovalGrantRow.tenant_id == context.tenant_id,
+        ApprovalGrantRow.project_id == context.project_id,
+        ApprovalGrantRow.approval_id == approval_id,
+    ).with_for_update())
+    if approval is None:
+        raise PermissionError("approval_not_found")
+    if approval.consumed_at is not None:
+        raise PermissionError("approval_already_consumed")
+    grant = ApprovalGrant.model_validate(approval.grant)
+    if grant.expires_at <= datetime.now(UTC):
+        raise PermissionError("approval_expired")
+    if grant.action_hash != action_hash:
+        raise PermissionError("approval_action_hash_mismatch")
+    now = datetime.now(UTC)
+    approval.consumed_at = now
+    session.add(EffectRecordRow(
+        tenant_id=context.tenant_id, project_id=context.project_id,
+        idempotency_key=action.idempotency_key, action_hash=action_hash,
+        status="PREPARED", created_at=now, updated_at=now,
+    ))
+    await session.commit()
+    return None
+
+
 async def complete_effect(
     session: AsyncSession,
     context: TenantSecurityContext,

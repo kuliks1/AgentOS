@@ -1,4 +1,6 @@
-﻿from datetime import UTC, datetime
+﻿import hashlib
+import json
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -14,15 +16,60 @@ from agentos_next.contracts import (
     TenantSecurityContext,
 )
 from agentos_next.journal import JournalConflictError, validate_event_compatibility
-from agentos_next.models import AuditEventRow, JournalEventRow, OutboxRow, RunRow, TaskRow
+from agentos_next.models import (
+    ApiIdempotencyRow,
+    AuditEventRow,
+    JournalEventRow,
+    OutboxRow,
+    RunRow,
+    TaskRow,
+)
 
 
 class ResourceNotFoundError(LookupError):
     pass
 
 
+class IdempotencyConflictError(RuntimeError):
+    pass
+
+
+def canonical_request_hash(payload: dict[str, object]) -> str:
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+async def read_idempotent_response(
+    session: AsyncSession, context: TenantSecurityContext, *, key: str,
+    action: str, request_hash: str,
+) -> dict[str, object] | None:
+    row = await session.scalar(select(ApiIdempotencyRow).where(
+        ApiIdempotencyRow.tenant_id == context.tenant_id,
+        ApiIdempotencyRow.project_id == context.project_id,
+        ApiIdempotencyRow.idempotency_key == key,
+        ApiIdempotencyRow.action == action,
+    ))
+    if row is None:
+        return None
+    if row.request_hash != request_hash:
+        raise IdempotencyConflictError("idempotency_key_payload_mismatch")
+    return row.response
+
+
+def add_idempotent_response(
+    session: AsyncSession, context: TenantSecurityContext, *, key: str,
+    action: str, request_hash: str, response: dict[str, object],
+) -> None:
+    session.add(ApiIdempotencyRow(
+        tenant_id=context.tenant_id, project_id=context.project_id,
+        idempotency_key=key, action=action, request_hash=request_hash,
+        response=response, created_at=datetime.now(UTC),
+    ))
+
+
 async def create_task(
-    session: AsyncSession, context: TenantSecurityContext, contract: TaskContract
+    session: AsyncSession, context: TenantSecurityContext, contract: TaskContract, *,
+    commit: bool = True,
 ) -> TaskContract:
     context.assert_active()
     session.add(
@@ -45,12 +92,14 @@ async def create_task(
         decision="allow",
         reason_code="authorized",
     )
-    await session.commit()
+    if commit:
+        await session.commit()
     return contract
 
 
 async def create_run(
-    session: AsyncSession, context: TenantSecurityContext, task_id: UUID
+    session: AsyncSession, context: TenantSecurityContext, task_id: UUID, *,
+    commit: bool = True,
 ) -> RunRecord:
     context.assert_active()
     task = await session.scalar(
@@ -82,7 +131,8 @@ async def create_run(
         decision="allow",
         reason_code="authorized",
     )
-    await session.commit()
+    if commit:
+        await session.commit()
     return run
 
 

@@ -1,7 +1,7 @@
 ﻿import asyncio
 import os
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import asyncpg
 import httpx
@@ -74,6 +74,22 @@ pytestmark = [
 
 ADMIN_DSN = "postgresql://agentos:agentos@localhost:5432/agentos"
 APP_DSN = "postgresql://agentos_app:agentos_app@localhost:5432/agentos"
+
+
+async def create_owned_run(context) -> tuple[TaskContract, object]:
+    task = TaskContract(objective=f"M2.1 ownership fixture {uuid4()}")
+    async with SessionFactory(info={"security_context": context}) as session:
+        await create_task(session, context, task)
+        run = await create_run(session, context, task.task_id)
+    return task, run
+
+
+async def delete_owned_task(task_id) -> None:
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        await admin.execute("DELETE FROM tasks WHERE task_id = $1", task_id)
+    finally:
+        await admin.close()
 
 
 @pytest.mark.asyncio(loop_scope="module")
@@ -318,7 +334,9 @@ async def test_ephemeral_sandbox_is_non_root_and_has_no_network(tmp_path) -> Non
 
 @pytest.mark.asyncio(loop_scope="module")
 async def test_m2_routing_cycle_is_immutable_and_tenant_scoped(context) -> None:
-    state = TaskState(task_id=uuid4(), run_id=uuid4(), revision=1, acceptance={"done": True})
+    task, run = await create_owned_run(context)
+    state = TaskState(task_id=task.task_id, run_id=run.run_id, revision=1,
+                      acceptance={"done": True})
     readiness = evaluate_readiness(())
     policy = RoutingPolicy(
         version="routing/rules-v1",
@@ -352,6 +370,7 @@ async def test_m2_routing_cycle_is_immutable_and_tenant_scoped(context) -> None:
             await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", state.run_id)
     finally:
         await admin.close()
+    await delete_owned_task(task.task_id)
 
 
 @pytest.mark.asyncio(loop_scope="module")
@@ -406,7 +425,7 @@ async def test_m2_task_and_run_real_api_entry(settings) -> None:
             "nbf": now,
             "exp": now + timedelta(minutes=5),
             "roles": ["developer"],
-            "scopes": ["task.create"],
+            "scopes": ["task.create", "run.create"],
             "policy_version": settings.policy_version,
             "data_policy": {"max_classification": "internal"},
         },
@@ -419,19 +438,38 @@ async def test_m2_task_and_run_real_api_entry(settings) -> None:
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            task_key = f"task-{uuid4()}"
+            task_headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": task_key}
+            task_payload = {"objective": "route through real API", "acceptance_criteria": ["done"]}
             created = await client.post(
                 "/v1/tasks",
-                headers={"Authorization": f"Bearer {token}"},
-                json={"objective": "route through real API", "acceptance_criteria": ["done"]},
+                headers=task_headers,
+                json=task_payload,
             )
             assert created.status_code == 201, created.text
             task_id = created.json()["task_id"]
+            repeated_task = await client.post(
+                "/v1/tasks", headers=task_headers, json=task_payload
+            )
+            assert repeated_task.status_code == 201
+            assert repeated_task.json()["task_id"] == task_id
+            conflicting_task = await client.post(
+                "/v1/tasks", headers=task_headers, json={"objective": "different"}
+            )
+            assert conflicting_task.status_code == 409
+            run_key = f"run-{uuid4()}"
+            run_headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": run_key}
             run = await client.post(
                 f"/v1/tasks/{task_id}/runs",
-                headers={"Authorization": f"Bearer {token}"},
+                headers=run_headers,
             )
             assert run.status_code == 201, run.text
             run_id = run.json()["run_id"]
+            repeated_run = await client.post(
+                f"/v1/tasks/{task_id}/runs", headers=run_headers
+            )
+            assert repeated_run.status_code == 201
+            assert repeated_run.json()["run_id"] == run_id
             api_context = context_from_jwt(
                 token, settings, request_id="api-test", trace_id="api-test"
             )
@@ -475,6 +513,7 @@ async def test_m2_task_and_run_real_api_entry(settings) -> None:
         app.dependency_overrides.clear()
     admin = await asyncpg.connect(ADMIN_DSN)
     try:
+        await admin.execute("DELETE FROM api_idempotency WHERE tenant_id = 'tenant-a'")
         for table in ("routing_decisions", "readiness_snapshots", "task_state_revisions"):
             await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", run_id)
         await admin.execute("DELETE FROM tasks WHERE task_id = $1", task_id)
@@ -523,7 +562,8 @@ async def test_effect_and_approval_survive_new_database_session(context) -> None
 
 @pytest.mark.asyncio(loop_scope="module")
 async def test_budget_failure_and_secret_are_durable(context) -> None:
-    run_id = uuid4()
+    task, run = await create_owned_run(context)
+    run_id = run.run_id
     failure = FailureSignal(
         type=FailureType.TRANSIENT,
         stage="execute",
@@ -582,11 +622,13 @@ async def test_budget_failure_and_secret_are_durable(context) -> None:
         await admin.execute("DELETE FROM secret_leases WHERE lease_id = $1", lease.lease_id)
     finally:
         await admin.close()
+    await delete_owned_task(task.task_id)
 
 
 @pytest.mark.asyncio(loop_scope="module")
 async def test_budget_reservation_is_atomic_under_concurrency(context) -> None:
-    run_id = uuid4()
+    task, run = await create_owned_run(context)
+    run_id = run.run_id
     async with SessionFactory(info={"security_context": context}) as session:
         await initialize_budget(
             session,
@@ -628,11 +670,14 @@ async def test_budget_reservation_is_atomic_under_concurrency(context) -> None:
         await admin.execute("DELETE FROM budget_accounts WHERE run_id = $1", run_id)
     finally:
         await admin.close()
+    await delete_owned_task(task.task_id)
 
 
 @pytest.mark.asyncio(loop_scope="module")
 async def test_state_revision_and_routing_decision_are_append_only(context) -> None:
-    state = TaskState(task_id=uuid4(), run_id=uuid4(), revision=1, acceptance={"done": True})
+    task, run = await create_owned_run(context)
+    state = TaskState(task_id=task.task_id, run_id=run.run_id, revision=1,
+                      acceptance={"done": True})
     readiness = evaluate_readiness(())
     policy = RoutingPolicy(
         version="routing/rules-v1",
@@ -661,5 +706,137 @@ async def test_state_revision_and_routing_decision_are_append_only(context) -> N
                 f"SELECT count(*) FROM {table} WHERE run_id = $1", state.run_id
             ) == 1
             await admin.execute(f"DELETE FROM {table} WHERE run_id = $1", state.run_id)
+    finally:
+        await admin.close()
+    await delete_owned_task(task.task_id)
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
+    now = datetime.now(UTC)
+    token = jwt.encode(
+        {
+            "iss": settings.jwt_issuer, "aud": settings.jwt_audience, "sub": "m3-user",
+            "tenant_id": "tenant-a", "project_id": "project-a", "iat": now, "nbf": now,
+            "exp": now + timedelta(minutes=5), "roles": ["developer"],
+            "scopes": [
+                "task.create", "run.create", "context.compile", "context.read",
+                "memory.write", "memory.read", "memory.transition",
+            ],
+            "policy_version": settings.policy_version,
+            "data_policy": {"max_classification": "internal", "external_model_allowed": False},
+        },
+        settings.jwt_signing_key, algorithm=settings.jwt_algorithm,
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+    from agentos_next.config import get_settings as settings_dependency
+
+    app.dependency_overrides[settings_dependency] = lambda: settings
+    task_id = run_id = memory_id = None
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            task_response = await client.post(
+                "/v1/tasks", headers={**headers, "Idempotency-Key": f"m3-task-{uuid4()}"},
+                json={"objective": "compile safe context"},
+            )
+            assert task_response.status_code == 201, task_response.text
+            task_id = task_response.json()["task_id"]
+            run_response = await client.post(
+                f"/v1/tasks/{task_id}/runs",
+                headers={**headers, "Idempotency-Key": f"m3-run-{uuid4()}"},
+            )
+            assert run_response.status_code == 201, run_response.text
+            run_id = run_response.json()["run_id"]
+            context_payload = {
+                    "state_revision": 1, "agent_instance": "coder",
+                    "model_policy_version": "model/v1",
+                    "context_policy_version": settings.policy_version,
+                    "budget": {"input_tokens": 1000},
+                    "candidates": [
+                        {
+                            "ref": "repo://safe", "tenant_id": "tenant-a",
+                            "project_id": "project-a", "sensitivity": "internal",
+                            "policy_version": settings.policy_version, "content_type": "code",
+                            "content_hash": "a" * 64, "source": "repo", "token_cost": 100,
+                            "relevance": 1, "information_gain": 1, "dependency_coverage": 1,
+                            "reliability": 1, "temporal_fit": 1, "redundancy": 0,
+                        },
+                        {
+                            "ref": "repo://foreign", "tenant_id": "tenant-b",
+                            "project_id": "project-b", "sensitivity": "internal",
+                            "policy_version": settings.policy_version, "content_type": "code",
+                            "content_hash": "b" * 64, "source": "repo", "token_cost": 10,
+                            "relevance": 1, "information_gain": 1, "dependency_coverage": 1,
+                            "reliability": 1, "temporal_fit": 1, "redundancy": 0,
+                        },
+                    ],
+                }
+            context_response = await client.post(
+                f"/v1/runs/{run_id}/context-snapshots", headers=headers,
+                json=context_payload,
+            )
+            assert context_response.status_code == 201, context_response.text
+            assert [item["ref"] for item in context_response.json()["items"]] == ["repo://safe"]
+            assert context_response.json()["excluded"][0]["reason_code"] == "cross_tenant_denied"
+            snapshot_id = context_response.json()["snapshot_id"]
+            repeated_context = await client.post(
+                f"/v1/runs/{run_id}/context-snapshots", headers=headers,
+                json=context_payload,
+            )
+            assert repeated_context.json()["snapshot_id"] == snapshot_id
+            replay = await client.get(f"/v1/context-snapshots/{snapshot_id}", headers=headers)
+            assert replay.json()["snapshot_hash"] == context_response.json()["snapshot_hash"]
+
+            memory_payload = {
+                "type": "semantic", "tenant_id": "tenant-a", "project_id": "project-a",
+                "summary": "project uses pnpm", "source_refs": ["repo://package.json"],
+                "provenance": "verified_artifact", "confidence": 0.98,
+                "sensitivity": "internal", "policy_version": settings.policy_version,
+            }
+            memory_response = await client.post("/v1/memories", headers=headers,
+                                                json=memory_payload)
+            assert memory_response.status_code == 201, memory_response.text
+            memory_id = memory_response.json()["memory_id"]
+            activated = await client.post(
+                f"/v1/memories/{memory_id}/transitions", headers=headers,
+                json={"target": "active"},
+            )
+            assert activated.status_code == 200
+            memories = await client.get("/v1/memories", headers=headers)
+            assert [item["memory_id"] for item in memories.json()] == [memory_id]
+            revoked = await client.post(
+                f"/v1/memories/{memory_id}/transitions", headers=headers,
+                json={"target": "revoked"},
+            )
+            assert revoked.status_code == 200
+            assert revoked.json()["status"] == "revoked"
+            assert (await client.get("/v1/memories", headers=headers)).json() == []
+
+        foreign = await asyncpg.connect(APP_DSN)
+        try:
+            async with foreign.transaction():
+                await foreign.execute("SET LOCAL app.tenant_id = 'tenant-b'")
+                await foreign.execute("SET LOCAL app.project_id = 'project-b'")
+                assert await foreign.fetchval(
+                    "SELECT count(*) FROM context_snapshots WHERE run_id = $1", UUID(run_id)
+                ) == 0
+                assert await foreign.fetchval(
+                    "SELECT count(*) FROM memory_records WHERE memory_id = $1", UUID(memory_id)
+                ) == 0
+        finally:
+            await foreign.close()
+    finally:
+        app.dependency_overrides.clear()
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        if memory_id:
+            await admin.execute("DELETE FROM memory_records WHERE memory_id = $1", UUID(memory_id))
+            await admin.execute(
+                "DELETE FROM outbox WHERE payload->>'memory_id' = $1", memory_id
+            )
+        await admin.execute("DELETE FROM api_idempotency WHERE tenant_id = 'tenant-a'")
+        if task_id:
+            await admin.execute("DELETE FROM tasks WHERE task_id = $1", UUID(task_id))
     finally:
         await admin.close()

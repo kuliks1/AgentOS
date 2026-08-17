@@ -183,6 +183,50 @@ class EffectRecordRow(TenantMixin, Base):
     )
 
 
+class ApiIdempotencyRow(TenantMixin, Base):
+    __tablename__ = "api_idempotency"
+    idempotency_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    action: Mapped[str] = mapped_column(String(64), primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    response: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ContextSnapshotRow(TenantMixin, Base):
+    __tablename__ = "context_snapshots"
+    snapshot_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    state_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    snapshot_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    manifest: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+        ),
+        UniqueConstraint("tenant_id", "project_id", "snapshot_hash",
+                         name="uq_context_snapshot_hash"),
+    )
+
+
+class MemoryRecordRow(TenantMixin, Base):
+    __tablename__ = "memory_records"
+    memory_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    memory_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    sensitivity: Mapped[str] = mapped_column(String(32), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    record: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "project_id", "memory_id", "version",
+                         name="uq_memory_version"),
+    )
+
+
 class TaskStateRevisionRow(TenantMixin, Base):
     __tablename__ = "task_state_revisions"
     run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
