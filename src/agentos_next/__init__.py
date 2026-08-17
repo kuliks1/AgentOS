@@ -1,3 +1,3 @@
-"""AgentOS Next M3 trusted adaptive intelligence foundation."""
+"""AgentOS Next M4 open-world capability registry foundation."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

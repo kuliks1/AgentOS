@@ -1,6 +1,6 @@
-# AgentOS Next — M3 Context, Memory, and Model Policy Foundation
+# AgentOS Next — M4 Open-world Capability Registry Foundation
 
-This repository implements the M0-M3 trusted baseline for AgentOS Next v1.4:
+This repository implements the M0-M4 trusted baseline for AgentOS Next v1.4:
 
 - tenant-derived security context and fail-closed enforcement;
 - versioned Task, Run, Artifact, Audit, and Runtime Event contracts;
@@ -14,9 +14,14 @@ This repository implements the M0-M3 trusted baseline for AgentOS Next v1.4:
 - security-first Context candidate filtering, utility scoring, budget packing, and replay;
 - governed Memory candidates, versioned lifecycle, revocation invalidation, and scoped retrieval;
 - tenant/policy/sensitivity-keyed Context Cache/Search and compliant model selection.
+- immutable, versioned Capability definitions and Provider bindings;
+- policy-bound Registry snapshots and replayable Capability DAG plans;
+- open-world task classification with explicit unsupported and temporary-build outcomes;
+- Provider lifecycle, drain/quiescence, and committed-consumer tracking;
+- two-stage, low-risk, no-network temporary Capability verification and token issuance.
 
-M3 still excludes the open-world Capability Registry, SOP promotion, specialist-agent teams,
-learned routing, and general production external writes. See `docs/m3/VALIDATION_REPORT.md`.
+M4 still excludes SOP promotion, specialist-agent teams, learned routing, and general
+production external writes. See `docs/m4/VALIDATION_REPORT.md`.
 
 ## Quick start
 

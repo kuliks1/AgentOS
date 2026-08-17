@@ -1,4 +1,5 @@
 ﻿import asyncio
+import hashlib
 import os
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -838,5 +839,323 @@ async def test_m3_context_memory_api_and_tenant_isolation(settings) -> None:
         await admin.execute("DELETE FROM api_idempotency WHERE tenant_id = 'tenant-a'")
         if task_id:
             await admin.execute("DELETE FROM tasks WHERE task_id = $1", UUID(task_id))
+    finally:
+        await admin.close()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_m4_registry_plan_provider_and_temporary_capability(settings) -> None:
+    now = datetime.now(UTC)
+    scopes = [
+        "task.create", "run.create", "capability.register", "capability.transition",
+        "capability.bind", "registry.snapshot", "registry.read", "capability.plan",
+        "provider.register", "provider.lifecycle", "capability.temporary",
+        "capability.temporary.verify",
+    ]
+    token = jwt.encode(
+        {
+            "iss": settings.jwt_issuer, "aud": settings.jwt_audience, "sub": "m4-user",
+            "tenant_id": "tenant-a", "project_id": "project-a", "iat": now, "nbf": now,
+            "exp": now + timedelta(minutes=5), "roles": ["registry-admin"],
+            "scopes": scopes, "policy_version": settings.policy_version,
+            "data_policy": {"max_classification": "internal"},
+        }, settings.jwt_signing_key, algorithm=settings.jwt_algorithm,
+    )
+    auth = {"Authorization": f"Bearer {token}"}
+    from agentos_next.config import get_settings as settings_dependency
+
+    app.dependency_overrides[settings_dependency] = lambda: settings
+    capability_id = f"document.research.{uuid4()}"
+    provider_id = f"research-provider-{uuid4()}"
+    task_id = run_id = snapshot_id = provider_instance_id = None
+
+    def write_headers(prefix: str) -> dict[str, str]:
+        return {**auth, "Idempotency-Key": f"{prefix}-{uuid4()}"}
+
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            spec = {
+                "capability_id": capability_id, "version": "1.0",
+                "accepts": ["query"], "produces": ["evidence"],
+                "permissions": [], "effect_class": "R0", "risk": "low",
+                "data_classes": ["public", "internal"], "verification": ["source_check"],
+                "status": "PROTOTYPE", "policy_version": settings.policy_version,
+            }
+            capability_headers = write_headers("cap")
+            registered = await client.post(
+                "/v1/capabilities", headers=capability_headers, json=spec
+            )
+            assert registered.status_code == 201, registered.text
+            repeated_registration = await client.post(
+                "/v1/capabilities", headers=write_headers("cap-repeat"), json=spec
+            )
+            assert repeated_registration.json()["capability_id"] == capability_id
+            assert set(repeated_registration.json()["data_classes"]) == {"public", "internal"}
+            conflicting_spec = {**spec, "accepts": ["different-input"]}
+            idempotency_conflict = await client.post(
+                "/v1/capabilities", headers=capability_headers, json=conflicting_spec,
+            )
+            assert idempotency_conflict.status_code == 409
+            assert idempotency_conflict.json()["detail"] == "idempotency_key_payload_mismatch"
+            unprivileged_token = jwt.encode(
+                {
+                    "iss": settings.jwt_issuer, "aud": settings.jwt_audience,
+                    "sub": "m4-unprivileged", "tenant_id": "tenant-a",
+                    "project_id": "project-a", "iat": now, "nbf": now,
+                    "exp": now + timedelta(minutes=5), "roles": [], "scopes": [],
+                    "policy_version": settings.policy_version,
+                    "data_policy": {"max_classification": "internal"},
+                }, settings.jwt_signing_key, algorithm=settings.jwt_algorithm,
+            )
+            unauthorized_replay = await client.post(
+                "/v1/capabilities",
+                headers={
+                    "Authorization": f"Bearer {unprivileged_token}",
+                    "Idempotency-Key": capability_headers["Idempotency-Key"],
+                },
+                json=spec,
+            )
+            assert unauthorized_replay.status_code == 403
+            conflict = await client.post(
+                "/v1/capabilities", headers=write_headers("cap-conflict"),
+                json=conflicting_spec,
+            )
+            assert conflict.status_code == 409
+            assert conflict.json()["detail"] == "immutable_capability_version_conflict"
+            for target in (
+                "CANDIDATE", "CONTRACT_TESTED", "SECURITY_REVIEWED", "APPROVED", "ACTIVE"
+            ):
+                transitioned = await client.post(
+                    f"/v1/capabilities/{capability_id}/versions/1.0/transitions",
+                    headers=write_headers("transition"), json={"target": target},
+                )
+                assert transitioned.status_code == 200, transitioned.text
+            invalid_transition = await client.post(
+                f"/v1/capabilities/{capability_id}/versions/1.0/transitions",
+                headers=write_headers("transition-invalid"), json={"target": "CANDIDATE"},
+            )
+            assert invalid_transition.status_code == 409
+            binding_payload = {
+                "provider_id": provider_id, "provider_version": "1.0",
+                "capability_id": capability_id, "capability_version": "1.0",
+                "supported_effects": ["R0"], "requires_sandbox": False,
+                "max_concurrency": 2, "data_classes": ["public", "internal"],
+            }
+            bound = await client.post(
+                "/v1/capability-bindings", headers=write_headers("bind"),
+                json=binding_payload,
+            )
+            assert bound.status_code == 201, bound.text
+            repeated_binding = await client.post(
+                "/v1/capability-bindings", headers=write_headers("bind-repeat"),
+                json=binding_payload,
+            )
+            assert repeated_binding.json()["provider_id"] == provider_id
+            assert repeated_binding.json()["capability_id"] == capability_id
+            binding_conflict = await client.post(
+                "/v1/capability-bindings", headers=write_headers("bind-conflict"),
+                json={**binding_payload, "max_concurrency": 3},
+            )
+            assert binding_conflict.status_code == 409
+            snapshot = await client.post(
+                "/v1/registry-snapshots", headers=write_headers("snapshot"),
+                json={"version": "registry/m4-test"},
+            )
+            assert snapshot.status_code == 201, snapshot.text
+            snapshot_id = snapshot.json()["snapshot_id"]
+            assert capability_id in {
+                entry["capability"]["capability_id"] for entry in snapshot.json()["entries"]
+            }
+            replay = await client.get(
+                f"/v1/registry-snapshots/{snapshot_id}", headers=auth
+            )
+            assert replay.json()["snapshot_hash"] == snapshot.json()["snapshot_hash"]
+            repeated_snapshot = await client.post(
+                "/v1/registry-snapshots", headers=write_headers("snapshot-repeat"),
+                json={"version": "registry/m4-test"},
+            )
+            assert repeated_snapshot.json()["snapshot_id"] == snapshot_id
+            missing_snapshot = await client.get(
+                f"/v1/registry-snapshots/{uuid4()}", headers=auth
+            )
+            assert missing_snapshot.status_code == 404
+            task = await client.post(
+                "/v1/tasks", headers=write_headers("task"),
+                json={"objective": "open world research", "acceptance_criteria": ["evidence"]},
+            )
+            task_id = task.json()["task_id"]
+            run = await client.post(
+                f"/v1/tasks/{task_id}/runs", headers=write_headers("run")
+            )
+            run_id = run.json()["run_id"]
+            plan_payload = {
+                "registry_snapshot_id": snapshot_id,
+                "task": {
+                    "required_capabilities": [capability_id],
+                    "required_resources": ["query"], "outputs": ["evidence"],
+                },
+            }
+            plan = await client.post(
+                f"/v1/runs/{run_id}/capability-plans", headers=write_headers("plan"),
+                json=plan_payload,
+            )
+            assert plan.status_code == 201, plan.text
+            assert plan.json()["novelty"] == "COMPOSABLE"
+            assert plan.json()["nodes"][0]["provider_id"] == provider_id
+            repeated_plan = await client.post(
+                f"/v1/runs/{run_id}/capability-plans", headers=write_headers("plan-replay"),
+                json=plan_payload,
+            )
+            assert repeated_plan.json()["plan_id"] == plan.json()["plan_id"]
+
+            instance_payload = {
+                "provider_id": provider_id, "provider_version": "1.0",
+                "runtime_snapshot_ref": f"registry://{snapshot_id}",
+                "scope_ref": f"run://{run_id}",
+            }
+            invalid_provider = await client.post(
+                "/v1/provider-instances", headers=write_headers("provider-invalid-ref"),
+                json={**instance_payload, "runtime_snapshot_ref": f"registry://{uuid4()}"},
+            )
+            assert invalid_provider.status_code == 409
+            provider_instance = await client.post(
+                "/v1/provider-instances", headers=write_headers("provider"),
+                json=instance_payload,
+            )
+            assert provider_instance.status_code == 201, provider_instance.text
+            provider_instance_id = provider_instance.json()["provider_instance_id"]
+            duplicate_instance = await client.post(
+                "/v1/provider-instances", headers=write_headers("provider-stale"),
+                json=provider_instance.json(),
+            )
+            assert duplicate_instance.status_code == 409
+            for command in (
+                {"action": "transition", "target": "STARTING"},
+                {"action": "transition", "target": "ACTIVE"},
+                {"action": "commit", "consumer_ref": f"run://{run_id}/node/research"},
+                {"action": "transition", "target": "DRAINING"},
+                {"action": "release", "consumer_ref": f"run://{run_id}/node/research"},
+                {"action": "transition", "target": "STOPPING"},
+                {"action": "transition", "target": "STOPPED"},
+            ):
+                response = await client.post(
+                    f"/v1/provider-instances/{provider_instance_id}/commands",
+                    headers=write_headers("provider-command"), json=command,
+                )
+                assert response.status_code == 200, response.text
+            assert response.json()["state"] == "STOPPED"
+            invalid_provider_transition = await client.post(
+                f"/v1/provider-instances/{provider_instance_id}/commands",
+                headers=write_headers("provider-invalid"),
+                json={"action": "transition", "target": "ACTIVE"},
+            )
+            assert invalid_provider_transition.status_code == 409
+
+            mismatched_temporary = await client.post(
+                f"/v1/runs/{run_id}/temporary-capabilities",
+                headers=write_headers("temporary-mismatch"),
+                json={
+                    "run_id": str(uuid4()), "capability_id": "temporary.parser",
+                    "purpose": "wrong run",
+                },
+            )
+            assert mismatched_temporary.status_code == 409
+            expanded_temporary = await client.post(
+                f"/v1/runs/{run_id}/temporary-capabilities",
+                headers=write_headers("temporary-permission"),
+                json={
+                    "run_id": run_id, "capability_id": "temporary.parser",
+                    "purpose": "unsafe permission", "permissions": ["network.write"],
+                },
+            )
+            assert expanded_temporary.status_code == 409
+
+            temporary = await client.post(
+                f"/v1/runs/{run_id}/temporary-capabilities",
+                headers=write_headers("temporary"),
+                json={
+                    "run_id": run_id, "capability_id": "temporary.parser",
+                    "purpose": "parse one local format", "verification": [
+                        "test", "lint", "secret_scan"
+                    ],
+                },
+            )
+            assert temporary.status_code == 201, temporary.text
+            assert temporary.json()["grant"]["status"] == "CANDIDATE"
+            assert "capability_token" not in temporary.json()
+            temporary_id = temporary.json()["grant"]["temporary_id"]
+            verification_headers = write_headers("temporary-verify")
+            verified = await client.post(
+                f"/v1/temporary-capabilities/{temporary_id}/verify",
+                headers=verification_headers,
+                json={
+                    "passed_checks": ["test", "lint", "secret_scan"],
+                    "artifact_refs": ["artifact://temporary-parser-tests"],
+                },
+            )
+            assert verified.status_code == 200, verified.text
+            assert verified.json()["grant"]["status"] == "VERIFIED"
+            assert verified.json()["capability_token"]
+            repeated_verification = await client.post(
+                f"/v1/temporary-capabilities/{temporary_id}/verify",
+                headers=verification_headers,
+                json={
+                    "passed_checks": ["test", "lint", "secret_scan"],
+                    "artifact_refs": ["artifact://temporary-parser-tests"],
+                },
+            )
+            assert repeated_verification.status_code == 200
+            assert repeated_verification.json()["capability_token"] == (
+                verified.json()["capability_token"]
+            )
+            token_hash = hashlib.sha256(
+                verified.json()["capability_token"].encode()
+            ).hexdigest()
+            assert verified.json()["grant"]["token_hash"] == token_hash
+
+        admin_check = await asyncpg.connect(ADMIN_DSN)
+        try:
+            persisted_replay = await admin_check.fetchval(
+                "SELECT response::text FROM api_idempotency "
+                "WHERE tenant_id = 'tenant-a' AND project_id = 'project-a' "
+                "AND action = 'm4.temporary.verify' "
+                "ORDER BY created_at DESC LIMIT 1"
+            )
+            assert verified.json()["capability_token"] not in persisted_replay
+        finally:
+            await admin_check.close()
+
+        foreign = await asyncpg.connect(APP_DSN)
+        try:
+            async with foreign.transaction():
+                await foreign.execute("SET LOCAL app.tenant_id = 'tenant-b'")
+                await foreign.execute("SET LOCAL app.project_id = 'project-b'")
+                for table in (
+                    "capability_definitions", "registry_snapshots", "capability_plans",
+                    "provider_instances", "temporary_capabilities",
+                ):
+                    assert await foreign.fetchval(f"SELECT count(*) FROM {table}") == 0
+        finally:
+            await foreign.close()
+    finally:
+        app.dependency_overrides.clear()
+    admin = await asyncpg.connect(ADMIN_DSN)
+    try:
+        if task_id:
+            await admin.execute("DELETE FROM tasks WHERE task_id = $1", UUID(task_id))
+        if provider_instance_id:
+            await admin.execute(
+                "DELETE FROM provider_instances WHERE provider_instance_id = $1",
+                UUID(provider_instance_id),
+            )
+        if snapshot_id:
+            await admin.execute(
+                "DELETE FROM registry_snapshots WHERE snapshot_id = $1", UUID(snapshot_id)
+            )
+        await admin.execute(
+            "DELETE FROM capability_definitions WHERE capability_id = $1", capability_id
+        )
+        await admin.execute("DELETE FROM api_idempotency WHERE tenant_id = 'tenant-a'")
     finally:
         await admin.close()

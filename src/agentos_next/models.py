@@ -227,6 +227,100 @@ class MemoryRecordRow(TenantMixin, Base):
     )
 
 
+class CapabilityDefinitionRow(TenantMixin, Base):
+    __tablename__ = "capability_definitions"
+    capability_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    version: Mapped[str] = mapped_column(String(64), primary_key=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CapabilityBindingRow(TenantMixin, Base):
+    __tablename__ = "capability_bindings"
+    provider_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    provider_version: Mapped[str] = mapped_column(String(64), primary_key=True)
+    capability_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    capability_version: Mapped[str] = mapped_column(String(64), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    binding: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "capability_id", "capability_version"],
+            ["capability_definitions.tenant_id", "capability_definitions.project_id",
+             "capability_definitions.capability_id", "capability_definitions.version"],
+            ondelete="CASCADE",
+        ),
+    )
+
+
+class RegistrySnapshotRow(TenantMixin, Base):
+    __tablename__ = "registry_snapshots"
+    snapshot_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    snapshot_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "project_id", "snapshot_hash",
+                         name="uq_registry_snapshot_hash"),
+    )
+
+
+class CapabilityPlanRow(TenantMixin, Base):
+    __tablename__ = "capability_plans"
+    plan_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    registry_snapshot_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    plan_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "registry_snapshot_id"],
+            ["registry_snapshots.tenant_id", "registry_snapshots.project_id",
+             "registry_snapshots.snapshot_id"], ondelete="RESTRICT",
+        ),
+        UniqueConstraint("tenant_id", "project_id", "plan_hash", name="uq_capability_plan_hash"),
+    )
+
+
+class ProviderInstanceRow(TenantMixin, Base):
+    __tablename__ = "provider_instances"
+    provider_instance_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    provider_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    provider_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False)
+    generation: Mapped[int] = mapped_column(Integer, nullable=False)
+    instance: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class TemporaryCapabilityRow(TenantMixin, Base):
+    __tablename__ = "temporary_capabilities"
+    temporary_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    capability_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    grant: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "project_id", "run_id"],
+            ["runs.tenant_id", "runs.project_id", "runs.run_id"], ondelete="CASCADE",
+        ),
+    )
+
+
 class TaskStateRevisionRow(TenantMixin, Base):
     __tablename__ = "task_state_revisions"
     run_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
